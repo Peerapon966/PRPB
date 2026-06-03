@@ -101,13 +101,6 @@ Infrastructure is defined in `terraform/`:
 ### Deployments
 Staging and production deployments are handled by GitHub Actions (`.github/workflows/deploy.yaml`). You can also deploy manually to the `dev` environment locally:
 
-Local development
-```sh
-supabase start
-docker compose up -d
-```
-
-deploy to dev env
 ```sh
 # Build and sync static site to the dev S3 bucket + invalidate CloudFront
 npm run deploy
