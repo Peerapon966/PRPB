@@ -62,7 +62,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: lts/*
+          node-version: lts/Krypton # Node 24
           cache: "npm"
 
       - name: Install dependencies
@@ -72,16 +72,22 @@ jobs:
         run: npm run lint
 
       - name: Cache Playwright browsers
+        id: playwright-cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: ${{ runner.os }}-playwright-
+          key: ${{ runner.os }}-playwright-1.50.1
 
-      - name: Install Playwright Browsers
-        run: |
-          npm install playwright@1.50.1 --with-deps --ignore-scripts
-          ./node_modules/.bin/playwright install --with-deps chromium
+      - name: Install Playwright package
+        run: npm install playwright@1.50.1 --ignore-scripts
+
+      - name: Install Playwright browsers and OS deps (cache miss)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: ./node_modules/.bin/playwright install --with-deps chromium
+
+      - name: Install Playwright OS deps only (cache hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: ./node_modules/.bin/playwright install-deps chromium
 
       - name: Run unit tests
         run: npm run test:unit -- --mode=${{ needs.setup.outputs.target_env }}
@@ -155,7 +161,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: lts/*
+          node-version: lts/Krypton # Node 24
           cache: "npm"
 
       - name: Set environment variable
