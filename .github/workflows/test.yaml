@@ -27,7 +27,7 @@ permissions:
 jobs:
   # Propagate TARGET_ENV variable and other data to other jobs by its output
   setup:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       target_env: ${{ steps.set-target-env.outputs.target_env }}
       short_sha: ${{ steps.set-short-sha.outputs.short_sha }}
@@ -50,7 +50,7 @@ jobs:
 
   test:
     needs: setup
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ${{ needs.setup.outputs.target_env }}
     timeout-minutes: 15
     steps:
@@ -111,7 +111,7 @@ jobs:
 
   snyk-iac-scan:
     needs: setup
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ${{ needs.setup.outputs.target_env }}
     timeout-minutes: 15
     permissions:
@@ -143,7 +143,7 @@ jobs:
       - setup
       - test
       - snyk-iac-scan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ${{ needs.setup.outputs.target_env }}
     timeout-minutes: 15
     steps:

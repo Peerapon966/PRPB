@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   setup:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       target_env: ${{ steps.set-target-env.outputs.target_env }}
       short_sha: ${{ steps.set-short-sha.outputs.short_sha }}
@@ -53,7 +53,7 @@ jobs:
       needs.setup.result == 'success' &&
       (github.event.pull_request.merged == true ||
       github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ${{ needs.setup.outputs.target_env }}
     timeout-minutes: 15
     steps:
@@ -98,7 +98,7 @@ jobs:
       - setup
       - build
     if: needs.setup.result == 'success' && needs.build.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ${{ needs.setup.outputs.target_env }}
     timeout-minutes: 15
     permissions:
