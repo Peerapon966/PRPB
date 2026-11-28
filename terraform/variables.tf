@@ -76,7 +76,8 @@ variable "remove_path_cf_function_source_code" {
 
 variable "hosted_zone_name" {
   type        = string
-  description = "(Required) The name of the hosted zone"
+  description = "(Optional) The name of the hosted zone. The app will use CloudFront default URL if not specified."
+  default     = null
 }
 
 variable "app_sub_domain_name" {

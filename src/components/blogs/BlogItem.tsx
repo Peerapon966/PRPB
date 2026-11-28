@@ -21,7 +21,7 @@ export function BlogItem({
         <div>
           <div>
             <img
-              src={`${import.meta.env.PUBLIC_SITE_URL + import.meta.env.PUBLIC_IMAGE_ASSET_PREFIX}/${slug}/thumbnail.png`}
+              src={`${import.meta.env.PUBLIC_IMAGE_ASSET_PREFIX}/${slug}/thumbnail.png`}
               alt={title + " thumbnail"}
               className="rounded-tl-3xl select-none"
               draggable="false"

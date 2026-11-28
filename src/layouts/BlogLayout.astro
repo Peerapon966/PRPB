@@ -46,7 +46,7 @@ const keywords = [
     <meta name="yandexbot" content="index, follow" />
     <meta
       name="sitemap"
-      content={import.meta.env.PUBLIC_SITE_URL + "/sitemap-index.xml"}
+      content="/sitemap-index.xml"
     />
     <title>{blog?.title + " | PRPB"}</title>
     <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
@@ -95,7 +95,7 @@ const keywords = [
             blog?.thumbnail && (
               <div class="w-full mx-auto border rounded-xl">
                 <img
-                  src={`${import.meta.env.PUBLIC_SITE_URL + import.meta.env.PUBLIC_IMAGE_ASSET_PREFIX}/${slug}/thumbnail.png`}
+                  src={`${import.meta.env.PUBLIC_IMAGE_ASSET_PREFIX}/${slug}/thumbnail.png`}
                   data-image-component="true"
                   alt={blog?.title + " thumbnail"}
                   loading="eager"

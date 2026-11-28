@@ -8,7 +8,6 @@ import sitemap from "@astrojs/sitemap";
 import mdx from "@astrojs/mdx";
 
 export default defineConfig({
-  site: process.env.PUBLIC_SITE_URL || "http://localhost:43210",
   integrations: [
     tailwind({ applyBaseStyles: false }),
     react(),
