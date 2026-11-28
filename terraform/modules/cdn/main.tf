@@ -13,7 +13,8 @@ terraform {
 # ==========================================================================================
 
 data "aws_route53_zone" "hosted_zone" {
-  name = "${var.hosted_zone_name}."
+  count = var.hosted_zone_name != null ? 1 : 0
+  name  = "${var.hosted_zone_name}."
 }
 
 locals {
@@ -21,6 +22,7 @@ locals {
 }
 
 resource "aws_acm_certificate" "cloudfront_cert" {
+  count                     = var.hosted_zone_name != null ? 1 : 0
   provider                  = aws.virginia
   domain_name               = local.app_domain_name
   subject_alternative_names = ["www.${local.app_domain_name}"]
@@ -33,16 +35,16 @@ resource "aws_acm_certificate" "cloudfront_cert" {
 
 resource "aws_route53_record" "cloudfront_cert_validation" {
   depends_on = [aws_acm_certificate.cloudfront_cert]
-  for_each = {
-    for option in aws_acm_certificate.cloudfront_cert.domain_validation_options : option.domain_name => {
+  for_each = var.hosted_zone_name != null ? {
+    for option in aws_acm_certificate.cloudfront_cert[0].domain_validation_options : option.domain_name => {
       name  = option.resource_record_name
       value = option.resource_record_value
       type  = option.resource_record_type
     }
-  }
+  } : {}
 
   allow_overwrite = true
-  zone_id         = data.aws_route53_zone.hosted_zone.zone_id
+  zone_id         = data.aws_route53_zone.hosted_zone[0].zone_id
   name            = each.value.name
   type            = each.value.type
   ttl             = 300
@@ -54,17 +56,17 @@ resource "aws_route53_record" "cloudfront_cert_validation" {
 # ==========================================================================================
 
 data "aws_cloudfront_cache_policy" "s3_cache_policy" {
-  name     = var.s3_bucket_cache_behavior.cloudfront_cache_policy_name
+  name = var.s3_bucket_cache_behavior.cloudfront_cache_policy_name
 }
 
 data "aws_cloudfront_origin_request_policy" "s3_origin_request_policy" {
   count = can(coalesce(var.s3_bucket_cache_behavior.cloudfront_origin_request_policy_name)) ? 1 : 0
-  name     = var.s3_bucket_cache_behavior.cloudfront_origin_request_policy_name
+  name  = var.s3_bucket_cache_behavior.cloudfront_origin_request_policy_name
 }
 
 data "aws_cloudfront_response_headers_policy" "s3_response_header_policy" {
   count = can(coalesce(var.s3_bucket_cache_behavior.cloudfront_response_headers_policy_name)) ? 1 : 0
-  name     = var.s3_bucket_cache_behavior.cloudfront_response_headers_policy_name
+  name  = var.s3_bucket_cache_behavior.cloudfront_response_headers_policy_name
 }
 
 resource "aws_cloudfront_origin_access_control" "s3_oac" {
@@ -101,7 +103,7 @@ resource "aws_cloudfront_function" "remove_path_cf_function" {
 resource "aws_cloudfront_distribution" "s3_distribution" {
   enabled             = true
   default_root_object = "index.html"
-  aliases             = [local.app_domain_name, "www.${local.app_domain_name}"]
+  aliases             = var.hosted_zone_name != null ? [local.app_domain_name, "www.${local.app_domain_name}"] : []
 
   origin {
     domain_name              = var.s3_origin_bucket.bucket_regional_domain_name
@@ -126,9 +128,10 @@ resource "aws_cloudfront_distribution" "s3_distribution" {
   }
 
   viewer_certificate {
-    acm_certificate_arn      = aws_acm_certificate.cloudfront_cert.arn
-    ssl_support_method       = "sni-only"
-    minimum_protocol_version = "TLSv1.2_2021"
+    acm_certificate_arn            = var.hosted_zone_name != null ? aws_acm_certificate.cloudfront_cert[0].arn : null
+    cloudfront_default_certificate = var.hosted_zone_name == null
+    ssl_support_method             = "sni-only"
+    minimum_protocol_version       = "TLSv1.2_2021"
   }
 
   restrictions {
@@ -183,7 +186,8 @@ resource "aws_s3_bucket_policy" "origin_bucket_policy" {
 # ==========================================================================================
 
 resource "aws_route53_record" "prpb_record" {
-  zone_id = data.aws_route53_zone.hosted_zone.zone_id
+  count   = var.hosted_zone_name != null ? 1 : 0
+  zone_id = data.aws_route53_zone.hosted_zone[0].zone_id
   name    = local.app_domain_name
   type    = "A"
 
@@ -195,7 +199,8 @@ resource "aws_route53_record" "prpb_record" {
 }
 
 resource "aws_route53_record" "www_prpb_record" {
-  zone_id = data.aws_route53_zone.hosted_zone.zone_id
+  count   = var.hosted_zone_name != null ? 1 : 0
+  zone_id = data.aws_route53_zone.hosted_zone[0].zone_id
   name    = var.app_sub_domain_name != null ? "www.${var.app_sub_domain_name}" : "www"
   type    = "CNAME"
   ttl     = 300

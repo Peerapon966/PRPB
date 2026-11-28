@@ -27,7 +27,7 @@ permissions:
 jobs:
   # Propagate TARGET_ENV variable and other data to other jobs by its output
   setup:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     outputs:
       target_env: ${{ steps.set-target-env.outputs.target_env }}
       short_sha: ${{ steps.set-short-sha.outputs.short_sha }}
@@ -50,7 +50,7 @@ jobs:
 
   test:
     needs: setup
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ${{ needs.setup.outputs.target_env }}
     timeout-minutes: 15
     steps:
@@ -62,8 +62,9 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: lts/*
-          cache: "npm"
+          node-version: lts/Krypton # Node 24
+          check-latest: true
+          cache: npm
 
       - name: Install dependencies
         run: npm ci --ignore-scripts
@@ -71,16 +72,9 @@ jobs:
       - name: Run linter
         run: npm run lint
 
-      - name: Cache Playwright browsers
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: ${{ runner.os }}-playwright-
-
-      - name: Install Playwright Browsers
+      - name: Install Playwright package
         run: |
-          npm install playwright@1.50.1 --with-deps --ignore-scripts
+          npm install playwright@1.50.1 --no-save --ignore-scripts
           ./node_modules/.bin/playwright install --with-deps chromium
 
       - name: Run unit tests
@@ -111,7 +105,7 @@ jobs:
 
   snyk-iac-scan:
     needs: setup
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ${{ needs.setup.outputs.target_env }}
     timeout-minutes: 15
     permissions:
@@ -143,7 +137,7 @@ jobs:
       - setup
       - test
       - snyk-iac-scan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: ${{ needs.setup.outputs.target_env }}
     timeout-minutes: 15
     steps:
@@ -155,8 +149,9 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: lts/*
-          cache: "npm"
+          node-version: lts/Krypton # Node 24
+          check-latest: true
+          cache: npm
 
       - name: Set environment variable
         run: export $(grep -v '^#' .env.${{ needs.setup.outputs.target_env }} | xargs)
