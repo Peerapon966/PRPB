@@ -1,12 +1,10 @@
-"use client";
-
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 
 import { TagFilter } from "@/components/blogs/TagFilter";
 import { BlogItem } from "@/components/blogs/BlogItem";
 import { Button } from "@/components/ui/button";
 
-const BLOG_PER_REQUEST = Number(
+const BLOGS_PER_PAGE = Number(
   import.meta.env.PUBLIC_BLOG_ITEMS_PER_PAGE ?? 12,
 );
 
@@ -16,162 +14,193 @@ export type BlogDetail = {
   author: string;
   publishDate: string;
   tags: string[];
-  thumbnail?: boolean;
+  thumbnailSrc?: string;
+  thumbnailWidth?: number;
+  thumbnailHeight?: number;
 };
 
 export type BlogItemProps = BlogDetail & {
   slug: string;
 };
 
-export type BlogIndexData = {
-  tags: string[];
-  blogs: Record<string, BlogDetail>;
-};
-
-export type FetchBlogsProps = {
+type FilterState = {
   page: number;
   searchText: string;
   selectedTags: string[];
   useAndLogic: boolean;
 };
 
-export function BlogList() {
-  const [blogs, setBlogs] = useState<BlogItemProps[]>([]);
-  const [tags, setTags] = useState<string[]>([]);
-  const [page, setPage] = useState<number>(1);
-  const [maxPage, setMaxPage] = useState<number>(1);
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [searchText, setSearchText] = useState<string>("");
-  const [useAndLogic, setUseAndLogic] = useState<boolean>(false);
-  const allBlogs = useRef<BlogItemProps[]>([]);
-  const hasFetchedOnce = useRef<boolean>(false);
-  const prevPage = useRef<number | null>(null);
-  const prevSelectedTags = useRef<string[] | null>(null);
-  const prevSearchText = useRef<string | null>(null);
-  const prevUseAndLogic = useRef<boolean | null>(null);
+type BlogListProps = {
+  initialBlogs: BlogItemProps[];
+  tags: string[];
+};
+
+function parseFiltersFromUrl(validTags: string[]): FilterState {
+  const params = new URLSearchParams(window.location.search);
+  const rawPage = Number(params.get("page") ?? "1");
+  const page =
+    Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
+  const searchText = params.get("search") ?? "";
+  const validTagSet = new Set(validTags);
+  const selectedTags = [
+    ...new Set(params.getAll("tag").filter((tag) => validTagSet.has(tag))),
+  ];
+  const useAndLogic = params.get("and") === "true";
+
+  return { page, searchText, selectedTags, useAndLogic };
+}
+
+function buildUrlFromFilters(state: FilterState): string {
+  const params = new URLSearchParams();
+  for (const tag of state.selectedTags) {
+    params.append("tag", tag);
+  }
+  const trimmedSearch = state.searchText.trim();
+  if (trimmedSearch !== "") {
+    params.set("search", trimmedSearch);
+  }
+  if (state.useAndLogic) {
+    params.set("and", "true");
+  }
+  if (state.page > 1) {
+    params.set("page", String(state.page));
+  }
+  const query = params.toString();
+  return `${window.location.pathname}${query ? `?${query}` : ""}`;
+}
+
+function filterBlogs(
+  allBlogs: BlogItemProps[],
+  { searchText, selectedTags, useAndLogic }: FilterState,
+): BlogItemProps[] {
+  const keyword = searchText.trim().toLowerCase();
+  return allBlogs.filter((blog) => {
+    const matchesSearch =
+      keyword === "" || blog.title.toLowerCase().includes(keyword);
+    const matchesTags =
+      selectedTags.length === 0 ||
+      (useAndLogic
+        ? selectedTags.every((tag) => blog.tags.includes(tag))
+        : selectedTags.some((tag) => blog.tags.includes(tag)));
+    return matchesSearch && matchesTags;
+  });
+}
+
+export function BlogList({ initialBlogs, tags }: BlogListProps) {
+  const sortedBlogs = useMemo(
+    () =>
+      [...initialBlogs].sort((a, b) =>
+        b.publishDate.localeCompare(a.publishDate),
+      ),
+    [initialBlogs],
+  );
+
+  // Draft values bound to the filter controls
+  const [draftTags, setDraftTags] = useState<string[]>([]);
+  const [draftSearch, setDraftSearch] = useState<string>("");
+  const [draftUseAnd, setDraftUseAnd] = useState<boolean>(false);
+
+  // Applied values that drive the rendered blog list and URL
+  const [applied, setApplied] = useState<FilterState>({
+    page: 1,
+    searchText: "",
+    selectedTags: [],
+    useAndLogic: false,
+  });
+
+  const syncFromUrl = useCallback(() => {
+    const fromUrl = parseFiltersFromUrl(tags);
+    const matched = filterBlogs(sortedBlogs, fromUrl);
+    const maxPage = Math.max(1, Math.ceil(matched.length / BLOGS_PER_PAGE));
+    const normalized: FilterState = {
+      ...fromUrl,
+      page: Math.min(fromUrl.page, maxPage),
+    };
+    setDraftTags(normalized.selectedTags);
+    setDraftSearch(normalized.searchText);
+    setDraftUseAnd(normalized.useAndLogic);
+    setApplied(normalized);
+  }, [sortedBlogs, tags]);
 
   useEffect(() => {
-    async function fetchIndexData() {
-      const response = await fetch(
-        import.meta.env.PUBLIC_INDEX_FILE ?? "/data/index.json",
-        {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        },
-      );
-      const data = (await response.json()) as BlogIndexData;
-      const blogsList: BlogItemProps[] = Object.entries(data.blogs).map(
-        ([slug, blog]) => ({
-          slug,
-          ...blog,
-        }),
-      );
-      allBlogs.current = blogsList.toSorted((a, b) =>
-        b.publishDate.localeCompare(a.publishDate),
-      );
-      setTags(data.tags);
-    }
-    fetchIndexData().catch((error: unknown) => {
-      console.error("Failed to load blog index:", error);
-    });
-  }, []);
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => {
+      window.removeEventListener("popstate", syncFromUrl);
+    };
+  }, [syncFromUrl]);
 
-  function setPageQueryParam(nextPage: number) {
-    const searchParams = new URLSearchParams(window.location.search);
-    searchParams.set("page", String(nextPage));
-    const nextQueryString = searchParams.toString();
-    window.history.pushState(
-      {},
-      "",
-      `${window.location.pathname}${nextQueryString ? `?${nextQueryString}` : ""}`,
-    );
+  const filteredBlogs = useMemo(
+    () => filterBlogs(sortedBlogs, applied),
+    [sortedBlogs, applied],
+  );
+
+  const maxPage = Math.max(1, Math.ceil(filteredBlogs.length / BLOGS_PER_PAGE));
+  const currentPage = Math.min(applied.page, maxPage);
+
+  const paginatedBlogs = useMemo(() => {
+    const offset = BLOGS_PER_PAGE * (currentPage - 1);
+    return filteredBlogs.slice(offset, offset + BLOGS_PER_PAGE);
+  }, [filteredBlogs, currentPage]);
+
+  function commitFilters(nextState: FilterState) {
+    const matched = filterBlogs(sortedBlogs, nextState);
+    const nextMaxPage = Math.max(1, Math.ceil(matched.length / BLOGS_PER_PAGE));
+    const normalized: FilterState = {
+      ...nextState,
+      page: Math.min(nextState.page, nextMaxPage),
+    };
+
+    setApplied(normalized);
+    const nextUrl = buildUrlFromFilters(normalized);
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (nextUrl !== currentUrl) {
+      window.history.pushState({}, "", nextUrl);
+    }
   }
 
-  /* eslint-disable react/prop-types */
-  function fetchBlogs(
-    props: FetchBlogsProps = {
+  function handleApply() {
+    commitFilters({
+      page: 1,
+      searchText: draftSearch,
+      selectedTags: draftTags,
+      useAndLogic: draftUseAnd,
+    });
+  }
+
+  function handleClear() {
+    const emptyState: FilterState = {
       page: 1,
       searchText: "",
       selectedTags: [],
       useAndLogic: false,
-    },
-  ) {
-    const pageChanged = props.page !== (prevPage.current ?? 1);
-    const searchTextChanged =
-      props.searchText !== (prevSearchText.current ?? "");
-    const selectedTagsChanged =
-      JSON.stringify(props.selectedTags) !==
-      JSON.stringify(prevSelectedTags.current ?? []);
-    const useAndLogicChanged =
-      props.useAndLogic !== (prevUseAndLogic.current ?? null);
-    const filterChanged =
-      pageChanged ||
-      selectedTagsChanged ||
-      searchTextChanged ||
-      useAndLogicChanged;
+    };
+    setDraftTags([]);
+    setDraftSearch("");
+    setDraftUseAnd(false);
+    commitFilters(emptyState);
+  }
 
-    // Allow exactly one initial fetch on first load, even with empty params.
-    if (!hasFetchedOnce.current && !filterChanged) {
-      hasFetchedOnce.current = true;
-    } else if (!filterChanged) {
-      return;
-    }
-
-    const filteredBlogs = allBlogs.current.filter((blog) => {
-      const matchesSearch =
-        props.searchText === "" ||
-        blog.title.toLowerCase().includes(props.searchText.toLowerCase());
-      const matchesTags =
-        props.selectedTags.length === 0 ||
-        (props.useAndLogic
-          ? props.selectedTags.every((tag) => blog.tags.includes(tag))
-          : props.selectedTags.some((tag) => blog.tags.includes(tag)));
-      return matchesSearch && matchesTags;
+  function handlePageChange(pageNo: number) {
+    if (pageNo === currentPage) return;
+    commitFilters({
+      ...applied,
+      page: pageNo,
     });
-
-    const totalCount = filteredBlogs.length;
-    const nextMaxPage =
-      totalCount <= 0 ? 1 : Math.ceil(totalCount / BLOG_PER_REQUEST);
-    setMaxPage(nextMaxPage);
-
-    const normalizedPage = Math.min(props.page, nextMaxPage);
-    const offset = BLOG_PER_REQUEST * (normalizedPage - 1);
-    const paginatedBlogs = filteredBlogs.slice(
-      offset,
-      offset + BLOG_PER_REQUEST,
-    );
-
-    hasFetchedOnce.current = true;
-    if (normalizedPage !== page) {
-      setPage(normalizedPage);
-      setPageQueryParam(normalizedPage);
-    }
-
-    setBlogs(paginatedBlogs);
-
-    prevPage.current = normalizedPage;
-    if (searchTextChanged) prevSearchText.current = props.searchText ?? "";
-    if (selectedTagsChanged)
-      prevSelectedTags.current = props.selectedTags ?? [];
-    if (useAndLogicChanged)
-      prevUseAndLogic.current = props.useAndLogic ?? false;
   }
 
   return (
     <div className="w-full min-w-[300px] max-w-[1440px] flex flex-col items-center mt-8">
       <TagFilter
         tags={tags}
-        page={page}
-        setPage={setPage}
-        selectedTags={selectedTags}
-        setSelectedTags={setSelectedTags}
-        searchText={searchText}
-        setSearchText={setSearchText}
-        useAndLogic={useAndLogic}
-        setUseAndLogic={setUseAndLogic}
-        fetchBlogs={fetchBlogs}
+        selectedTags={draftTags}
+        onSelectedTagsChange={setDraftTags}
+        searchText={draftSearch}
+        onSearchTextChange={setDraftSearch}
+        useAndLogic={draftUseAnd}
+        onUseAndLogicChange={setDraftUseAnd}
+        onApply={handleApply}
+        onClear={handleClear}
       />
       <div
         className="w-full mt-8 px-4 grid gap-x-6 gap-y-6 justify-center"
@@ -179,8 +208,8 @@ export function BlogList() {
           gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
         }}
       >
-        {blogs.map((blog, idx) => (
-          <BlogItem key={idx} {...blog} />
+        {paginatedBlogs.map((blog, idx) => (
+          <BlogItem key={blog.slug} {...blog} priority={idx < 3} />
         ))}
       </div>
       <div className="mt-8 mb-2 flex flex-wrap items-center justify-center gap-2">
@@ -189,18 +218,8 @@ export function BlogList() {
             <Button
               key={pageNo}
               type="button"
-              variant={pageNo === page ? "default" : "outline"}
-              onClick={() => {
-                if (pageNo === page) return;
-                setPage(pageNo);
-                setPageQueryParam(pageNo);
-                fetchBlogs({
-                  page: pageNo,
-                  searchText,
-                  selectedTags,
-                  useAndLogic,
-                });
-              }}
+              variant={pageNo === currentPage ? "default" : "outline"}
+              onClick={() => handlePageChange(pageNo)}
             >
               {pageNo}
             </Button>

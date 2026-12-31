@@ -1,0 +1,38 @@
+---
+export interface TocNode {
+  depth: number;
+  slug: string;
+  text: string;
+  children: TocNode[];
+}
+
+interface Props {
+  nodes: TocNode[];
+  isRoot?: boolean;
+}
+
+const { nodes, isRoot = false } = Astro.props;
+---
+
+<ul
+  class:list={[
+    "select-none list-none",
+    isRoot ? "pl-2" : "pl-4 pt-1",
+  ]}
+>
+  {
+    nodes.map((node) => (
+      <li class="py-1">
+        <a
+          aria-label={`Go to ${node.text} section`}
+          href={`#${node.slug}`}
+          data-toc-link
+          class="text-wrap block rounded-sm bg-background hover:bg-muted px-2 py-1 transition-colors"
+        >
+          {node.text}
+        </a>
+        {node.children.length > 0 && <Astro.self nodes={node.children} />}
+      </li>
+    ))
+  }
+</ul>

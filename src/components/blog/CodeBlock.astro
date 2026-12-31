@@ -1,0 +1,142 @@
+---
+import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
+
+interface Props {
+  language?: string;
+  className?: string;
+  foldable?: boolean;
+  summary?: string;
+}
+
+const { language, className, foldable = false, summary } = Astro.props;
+const slotHtml = await Astro.slots.render("default");
+const detectedLanguage =
+  language ?? slotHtml.match(/data-language="([^"]+)"/)?.[1] ?? "";
+const shouldFold =
+  Boolean(foldable) && typeof summary === "string" && summary.trim().length > 0;
+
+const wrapperClass = cn(
+  shouldFold
+    ? "overflow-hidden rounded-b-lg border border-border border-t-0"
+    : "my-4 overflow-hidden rounded-lg border border-border",
+  "[&_pre]:m-0 [&_pre]:rounded-none",
+  className,
+);
+---
+
+{
+  shouldFold ? (
+    <details data-codeblock-details class="my-4">
+      <summary class="codeblock-summary cursor-pointer select-none rounded-md border border-border bg-muted/60 px-3 py-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+        {summary}
+      </summary>
+      <div data-codeblock class={wrapperClass}>
+        <div class="flex select-none items-center justify-between gap-2 border-b border-border px-4 py-2">
+          <div class="text-xs font-medium text-muted-foreground">
+            {detectedLanguage}
+          </div>
+          <button
+            type="button"
+            data-codeblock-copy
+            class={cn(
+              buttonVariants({ size: "sm", variant: "ghost" }),
+              "h-7 px-2 text-xs select-none",
+            )}
+          >
+            Copy
+          </button>
+        </div>
+        <div set:html={slotHtml} />
+      </div>
+    </details>
+  ) : (
+    <div data-codeblock class={wrapperClass}>
+      <div class="flex select-none items-center justify-between gap-2 border-b border-border px-4 py-2">
+        <div class="text-xs font-medium text-muted-foreground">
+          {detectedLanguage}
+        </div>
+        <button
+          type="button"
+          data-codeblock-copy
+          class={cn(
+            buttonVariants({ size: "sm", variant: "ghost" }),
+            "h-7 px-2 text-xs select-none",
+          )}
+        >
+          Copy
+        </button>
+      </div>
+      <div set:html={slotHtml} />
+    </div>
+  )
+}
+
+<style>
+  details[open] > .codeblock-summary {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+</style>
+
+<script>
+  function extractCodeFromPre(pre: HTMLPreElement): string {
+    const lineNodes = pre.querySelectorAll("span.line");
+    if (lineNodes.length > 0) {
+      return Array.from(lineNodes, (line) => line.textContent ?? "").join("\n");
+    }
+    const codeEl = pre.querySelector("code");
+    return codeEl?.textContent ?? pre.textContent ?? "";
+  }
+
+  async function copyToClipboard(text: string): Promise<void> {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch {
+        // Fall through to legacy textarea copy
+      }
+    }
+
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.top = "-9999px";
+    textarea.style.left = "-9999px";
+    document.body.appendChild(textarea);
+    textarea.select();
+    try {
+      document.execCommand("copy");
+    } finally {
+      document.body.removeChild(textarea);
+    }
+  }
+
+  const timeouts = new WeakMap<HTMLButtonElement, number>();
+
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-codeblock-copy]")
+    .forEach((button) => {
+      button.addEventListener("click", async () => {
+        const container = button.closest("[data-codeblock]");
+        const pre = container?.querySelector("pre");
+        if (!pre) return;
+
+        const text = extractCodeFromPre(pre);
+        if (!text) return;
+
+        await copyToClipboard(text);
+        button.textContent = "Copied";
+
+        const prevTimeout = timeouts.get(button);
+        if (prevTimeout) window.clearTimeout(prevTimeout);
+        const nextTimeout = window.setTimeout(() => {
+          button.textContent = "Copy";
+          timeouts.delete(button);
+        }, 1500);
+        timeouts.set(button, nextTimeout);
+      });
+    });
+</script>

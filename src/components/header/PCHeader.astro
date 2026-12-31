@@ -1,0 +1,56 @@
+---
+import ThemeToggleBtn from "@/components/ui/ThemeToggleBtn.astro";
+
+const menus = [
+  { menu: "Home", link: "/" },
+  { menu: "Blogs", link: "/blogs" },
+  { menu: "About", link: "/about" },
+];
+---
+
+<div class="hidden lg:block">
+  <div
+    class="fixed top-0 inset-x-0 z-50 px-12 xl:px-48 h-[3.3rem] backdrop-filter backdrop-blur-[20px] border-b"
+  >
+    <div
+      class="flex mx-auto h-full items-center justify-between max-w-[1600px]"
+    >
+      <a
+        href="/"
+        aria-label="Go to home page"
+        class="flex items-center justify-center h-full shrink-0 font-semibold select-none"
+      >
+        PRPB
+      </a>
+      <nav aria-label="Main navigation" class="flex h-full">
+        {
+          menus.map(({ menu, link }) => (
+            <a
+              aria-label={`Go to ${menu} page`}
+              href={link}
+              data-nav-link
+              class="text-base bg-transparent h-full px-8 flex items-center justify-center hover:bg-secondary transition-colors duration-300 ease-menu select-none"
+            >
+              {menu}
+            </a>
+          ))
+        }
+      </nav>
+      <div class="shrink-0">
+        <ThemeToggleBtn size="sm" />
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll<HTMLAnchorElement>("[data-nav-link]").forEach(
+    (anchor) => {
+      anchor.addEventListener("click", (event) => {
+        if (window.location.href === anchor.href) {
+          event.preventDefault();
+        }
+      });
+    },
+  );
+</script>

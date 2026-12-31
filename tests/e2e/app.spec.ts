@@ -68,7 +68,7 @@ test.describe("Header, Theme Toggle & Responsive Modes", () => {
       .getByRole("link", { name: "Go to About page" });
     await expect(pcBlogsLink).toBeVisible();
     await expect(pcAboutLink).toBeVisible();
-    await expect(page.locator("header .menu-container")).toHaveCount(0);
+    await expect(page.locator("header .menu-container")).toBeHidden();
 
     // Resize to mobile (< 1024px)
     await page.setViewportSize({ width: 390, height: 844 });
@@ -94,7 +94,7 @@ test.describe("Header, Theme Toggle & Responsive Modes", () => {
 
     // Resize back to desktop (>= 1024px)
     await page.setViewportSize({ width: 1280, height: 720 });
-    await expect(page.locator("header .menu-container")).toHaveCount(0);
+    await expect(page.locator("header .menu-container")).toBeHidden();
     await expect(
       page
         .locator("header")
@@ -109,7 +109,9 @@ test.describe("Header, Theme Toggle & Responsive Modes", () => {
     await page.goto("/");
 
     const html = page.locator("html");
-    const themeToggle = page.locator("header .cursor-pointer.overflow-hidden");
+    const themeToggle = page
+      .locator("header")
+      .getByRole("button", { name: "Toggle color theme" });
     await expect(themeToggle).toBeVisible();
 
     const initialIsDark = await html.evaluate((el) =>
@@ -147,6 +149,7 @@ test.describe("Blogs Page (/blogs)", () => {
   }) => {
     await page.goto("/blogs");
     await expect(page).toHaveTitle("Blogs | PRPB");
+    await expect(page.locator("astro-island")).not.toHaveAttribute("ssr", "");
 
     const blogLinks = page.locator('a[aria-label^="Open blog "]');
     await expect(blogLinks).toHaveCount(4);
@@ -167,22 +170,31 @@ test.describe("Blogs Page (/blogs)", () => {
     await expect(clearTextBtn).toBeVisible();
 
     await page.getByRole("button", { name: "Apply" }).click();
+    await expect(page).toHaveURL(/\/blogs\?search=cdk$/);
     await expect(blogLinks).toHaveCount(1);
     await expect(blogLinks.first()).toHaveAttribute(
       "href",
       "/blog/what-happens-when-we-bootstrap-cdk",
     );
 
-    // Clicking Clear immediately resets the filter and restores all blogs
+    // Clicking Clear immediately resets the filter, URL, and restores all blogs
     await page.getByRole("button", { name: "Clear", exact: true }).click();
+    await expect(page).toHaveURL(/\/blogs$/);
     await expect(searchInput).toHaveValue("");
     await expect(blogLinks).toHaveCount(4);
+
+    // Browser Back restores previous filtered state
+    await page.goBack();
+    await expect(page).toHaveURL(/\/blogs\?search=cdk$/);
+    await expect(searchInput).toHaveValue("cdk");
+    await expect(blogLinks).toHaveCount(1);
   });
 
   test("filters blogs by tags with OR and AND logic and supports tag search", async ({
     page,
   }) => {
     await page.goto("/blogs");
+    await expect(page.locator("astro-island")).not.toHaveAttribute("ssr", "");
 
     const blogLinks = page.locator('a[aria-label^="Open blog "]');
     await expect(blogLinks).toHaveCount(4);
@@ -279,10 +291,9 @@ test.describe("Blog Detail Page (/blog/<slug>)", () => {
     const thumbnail = page.locator('#content img[alt$="thumbnail"]');
     await expect(thumbnail).toBeVisible();
 
-    // Copy button in CodeBlock (hydrated via client:visible when scrolled into view)
-    const firstCodeBlock = page.locator("#content astro-island").first();
+    // Copy button in CodeBlock (native Astro component)
+    const firstCodeBlock = page.locator("#content [data-codeblock]").first();
     await firstCodeBlock.scrollIntoViewIfNeeded();
-    await expect(firstCodeBlock).not.toHaveAttribute("ssr", "");
     const firstCopyBtn = firstCodeBlock.getByRole("button", { name: "Copy" });
     await firstCopyBtn.click();
     await expect(
@@ -300,8 +311,8 @@ test.describe("Blog Detail Page (/blog/<slug>)", () => {
     await foldableSummary.click();
     await expect(foldableDetails).toHaveAttribute("open", "");
 
-    // Desktop TOC sidebar is visible and links to sections
-    const tocNav = page.locator("nav");
+    // Desktop TOC sidebar is visible and links to sections without locking scroll
+    const tocNav = page.getByRole("navigation", { name: "Table of contents" });
     await expect(tocNav).toContainText("Table of content");
     const tocLink = tocNav.getByRole("link", {
       name: "Go to สร้าง S3 Presigned Post Request section",
@@ -311,20 +322,25 @@ test.describe("Blog Detail Page (/blog/<slug>)", () => {
     await expect(page).toHaveURL(
       new RegExp(`${encodeURI("#สร้าง-s3-presigned-post-request")}$`),
     );
+    await expect(page.locator("body")).not.toHaveClass(/lock/);
 
     // Mobile/Tablet TOC drawer toggle (< 1280px)
     await page.setViewportSize({ width: 390, height: 844 });
-    const tocToggleBtn = page.locator("nav > div").first();
+    const tocToggleBtn = page.getByRole("button", {
+      name: "Toggle table of contents",
+    });
     await tocToggleBtn.click();
     await expect(page.locator("body")).toHaveClass(/lock/);
 
-    // Clicking tag badge navigates to /blogs?tag=...
-    await tocToggleBtn.click();
+    // Clicking a TOC link on mobile closes the drawer and unlocks scroll
+    await tocLink.click();
     await expect(page.locator("body")).not.toHaveClass(/lock/);
+
+    // Clicking tag badge navigates to /blogs?tag=...
     await page
       .locator("#content")
       .getByRole("link", {
-        name: "Open list of blogs with tag = S3 in a new tab",
+        name: "Open list of blogs with tag S3",
       })
       .click();
     await expect(page).toHaveURL(/\/blogs\?tag=S3$/);

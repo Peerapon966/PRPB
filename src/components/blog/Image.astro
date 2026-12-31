@@ -1,23 +1,55 @@
 ---
+import { Image as AstroImage, getImage } from "astro:assets";
+import type { ImageMetadata } from "astro";
+
+interface Props {
+  filename: string;
+  altText?: string;
+}
+
+const blogImages = import.meta.glob<{ default: ImageMetadata }>(
+  "/src/assets/blog/**/*.{png,jpg,jpeg,webp,avif}",
+  { eager: true },
+);
+
 const { filename, altText } = Astro.props;
-const slug = Astro.url.pathname.split("/").filter(Boolean).pop();
-const imageSrc: string = `${import.meta.env.PUBLIC_IMAGE_ASSET_PREFIX}/${slug}/${filename}`;
+const slug =
+  Astro.params.slug ?? Astro.url.pathname.split("/").filter(Boolean).pop();
+const imageKey = `/src/assets/blog/${slug}/${filename}`;
+const imageModule = blogImages[imageKey];
+
+if (!imageModule) {
+  throw new Error(`Blog image not found: ${imageKey}`);
+}
+
+const imageMeta = imageModule.default;
+const responsiveWidths = [
+  ...[480, 800, 1200].filter((w) => w < imageMeta.width),
+  imageMeta.width,
+];
+const fullImage = await getImage({ src: imageMeta, format: "webp" });
 ---
 
-<a
-  class="!opacity-100"
-  href={imageSrc}
-  target="_blank"
-  rel="noopener noreferrer"
-  aria-label={`Open image ${imageSrc} in a new tab`}
->
-  <p>
-    <img
-      src={imageSrc}
+<figure class="flex justify-center py-4">
+  <a
+    data-image-link
+    class="block rounded-md border border-border overflow-hidden"
+    href={fullImage.src}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label={`Open image ${filename} in a new tab`}
+  >
+    <AstroImage
+      src={imageMeta}
       alt={altText ?? ""}
+      widths={responsiveWidths}
+      sizes="(max-width: 768px) 100vw, 768px"
+      format="webp"
       draggable="false"
       loading="lazy"
       fetchpriority="low"
+      decoding="async"
+      class="block max-w-full h-auto"
     />
-  </p>
-</a>
+  </a>
+</figure>

@@ -5,14 +5,26 @@ import "@fontsource/prompt/400.css";
 import "@fontsource/prompt/500.css";
 import "@fontsource/prompt/600.css";
 import "@fontsource/prompt/700.css";
-import { Header } from "@/components/header/Header";
-import { Footer } from "@/components/footer/Footer";
+import Header from "@/components/header/Header.astro";
+import Footer from "@/components/footer/Footer.astro";
 
 interface Props {
   title: string;
   description: string;
+  keywords?: string;
+  author?: string;
+  mainClass?: string;
+  contentWrapperClass?: string;
 }
-const { title, description } = Astro.props;
+
+const {
+  title,
+  description,
+  keywords = "AWS, blog, cloud",
+  author,
+  mainClass = "",
+  contentWrapperClass = "px-2 pt-0 lg:pt-[3.3rem] relative",
+} = Astro.props;
 ---
 
 <!doctype html>
@@ -25,57 +37,47 @@ const { title, description } = Astro.props;
     />
     <meta name="generator" content={Astro.generator} />
     <meta name="description" content={description} />
-    <meta name="keywords" content="AWS, blog, cloud" />
+    <meta name="keywords" content={keywords} />
+    {author && <meta name="author" content={author} />}
     <meta name="robots" content="index, follow" />
     <meta name="googlebot" content="index, follow" />
     <meta name="bingbot" content="index, follow" />
     <meta name="yandexbot" content="index, follow" />
-    <meta
-      name="sitemap"
-      content="/sitemap-index.xml"
-    />
-    <title>{title + " | PRPB"}</title>
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <title>{`${title} | PRPB`}</title>
     <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="PRPB" />
     <link rel="manifest" href="/site.webmanifest" />
-    <script>
-      const preferredTheme =
-        localStorage && localStorage.getItem("PRPB_THEME")
-          ? localStorage.getItem("PRPB_THEME")
-          : window.matchMedia("(prefers-color-scheme: dark)").matches
-            ? "dark"
-            : "light";
-
-      if (preferredTheme === "dark")
-        document.documentElement.classList.add("dark");
-
-      if (localStorage) {
-        const observer = new MutationObserver(() => {
-          localStorage.setItem(
-            "PRPB_THEME",
-            document.documentElement.classList.contains("dark")
+    <script is:inline>
+      (() => {
+        try {
+          const stored = localStorage.getItem("PRPB_THEME");
+          const preferred =
+            stored ??
+            (window.matchMedia("(prefers-color-scheme: dark)").matches
               ? "dark"
-              : "light",
-          );
-        });
-        observer.observe(document.documentElement, {
-          attributes: true,
-          attributeFilter: ["class"],
-        });
-      }
+              : "light");
+          if (preferred === "dark") {
+            document.documentElement.classList.add("dark");
+          }
+        } catch {
+          // Ignore storage errors in restricted browsing modes
+        }
+      })();
     </script>
   </head>
   <body>
     <header>
-      <Header client:idle />
+      <Header />
     </header>
-    <main>
-      <div class="px-2 pt-0 md:pt-[3.4rem] relative">
+    <main class={mainClass}>
+      <div class={contentWrapperClass}>
         <slot />
       </div>
+      <slot name="after-content" />
     </main>
     <footer>
       <Footer />
@@ -91,7 +93,6 @@ const { title, description } = Astro.props;
   }
 
   main {
-    height: 100%;
-    margin-bottom: auto;
+    flex: 1 0 auto;
   }
 </style>

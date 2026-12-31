@@ -1,13 +1,14 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
 @layer base {
   :root {
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
     --overlay: 0 0% 10%;
-    --table-odd: 220, 15%, 95%;
-    --table-even: 220, 30%, 90%;
+    --table-odd: 220 15% 95%;
+    --table-even: 220 30% 90%;
     --tag: 0 0% 9%;
     --tag-foreground: 0 0% 98%;
     --card: 0 0% 100%;
@@ -34,15 +35,16 @@
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    --link: 233, 55%, 50%;
+    --link: 233 55% 50%;
     --radius: 0.5rem;
   }
+
   .dark {
     --background: 0 0% 3.9%;
     --foreground: 0 0% 98%;
     --overlay: 0 0% 45%;
-    --table-odd: 220, 20%, 20%;
-    --table-even: 220, 25%, 25%;
+    --table-odd: 220 20% 20%;
+    --table-even: 220 25% 25%;
     --tag: 0 0% 9%;
     --tag-foreground: 0 0% 98%;
     --card: 0 0% 3.9%;
@@ -68,12 +70,10 @@
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
-    --link: 195, 53%, 79%;
+    --link: 195 53% 79%;
     --radius: 0.5rem;
   }
-}
 
-@layer base {
   * {
     @apply border-border outline-ring/50;
   }
@@ -89,90 +89,100 @@
     @apply h-full overflow-clip;
   }
 
-  ul {
-    @apply list-disc pl-8 leading-tight whitespace-normal;
-  }
-
-  ol {
-    @apply list-decimal pl-8 leading-tight whitespace-normal;
-  }
-
-  li {
-    @apply py-2;
-  }
-
-  li > ol,
-  li > ul {
-    @apply pt-2;
-  }
-
-  li:has(ol),
-  li:has(ul) {
-    @apply pb-0;
-  }
-
-  h1 {
-    @apply scroll-m-20 text-4xl font-semibold tracking-tight lg:text-5xl;
-  }
-
-  h2 {
-    @apply scroll-m-20 text-3xl font-medium tracking-tight;
-  }
-
-  h3 {
-    @apply scroll-m-20 text-2xl font-medium tracking-tight;
-  }
-
-  h4 {
-    @apply scroll-m-20 text-xl font-medium tracking-tight;
-  }
-
-  pre {
-    @apply rounded px-[1rem] py-[1rem];
-  }
-
-  code:not(pre code) {
-    @apply bg-muted px-1;
-  }
-
   svg {
     @apply select-none;
   }
+}
 
-  details {
+@layer components {
+  .blog-content p {
+    word-break: break-word;
+    white-space: normal;
+  }
+
+  .blog-content ul {
+    @apply list-disc pl-8 leading-tight whitespace-normal;
+  }
+
+  .blog-content ol {
+    @apply list-decimal pl-8 leading-tight whitespace-normal;
+  }
+
+  .blog-content li {
+    @apply py-2;
+  }
+
+  .blog-content li > ol,
+  .blog-content li > ul {
+    @apply pt-2;
+  }
+
+  .blog-content li:has(ol),
+  .blog-content li:has(ul) {
+    @apply pb-0;
+  }
+
+  .blog-content h1 {
+    @apply scroll-m-20 text-4xl font-semibold tracking-tight lg:text-5xl;
+  }
+
+  .blog-content h2 {
+    @apply scroll-m-20 text-3xl font-medium tracking-tight;
+  }
+
+  .blog-content h3 {
+    @apply scroll-m-20 text-2xl font-medium tracking-tight;
+  }
+
+  .blog-content h4 {
+    @apply scroll-m-20 text-xl font-medium tracking-tight;
+  }
+
+  .blog-content pre {
+    @apply rounded px-[1rem] py-[1rem];
+  }
+
+  .blog-content code:not(pre code) {
+    @apply bg-muted px-1 rounded-sm;
+  }
+
+  .blog-content details:not([data-codeblock-details]) {
     @apply border border-border rounded-lg;
   }
 
-  summary {
+  .blog-content details:not([data-codeblock-details]) > summary {
     @apply select-none cursor-pointer pl-2;
   }
 
-  p:has(img) {
-    @apply flex justify-center py-4 w-auto;
+  .blog-content a:not([data-card-link]):not([data-image-link]) {
+    color: hsl(var(--link));
   }
 
-  p:has(img) > img,
-  p > a:has(img) {
-    @apply rounded-md border border-border;
+  .blog-content a:not([data-card-link]):not([data-image-link]):hover {
+    opacity: 0.7;
   }
 
-  table,
-  th {
+  .dark .blog-content a:not([data-card-link]):not([data-image-link]):hover {
+    opacity: 0.85;
+  }
+
+  .blog-content table,
+  .blog-content th {
     @apply mx-auto table-auto bg-table-odd text-center;
   }
 
-  tr:nth-child(even) {
+  .blog-content tr:nth-child(even) {
     @apply bg-table-even;
   }
 
-  table td {
+  .blog-content table td {
     @apply px-4 py-2;
   }
 
-  table,
-  th,
-  tr,
-  td {
+  .blog-content table,
+  .blog-content th,
+  .blog-content tr,
+  .blog-content td {
     @apply border border-border;
   }
 }

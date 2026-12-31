@@ -1,0 +1,110 @@
+---
+import "@/styles/mobileHeader.css";
+import ThemeToggleBtn from "@/components/ui/ThemeToggleBtn.astro";
+import SocialIcons from "@/components/ui/SocialIcons.astro";
+
+const menus = [
+  { menu: "Home", link: "/" },
+  { menu: "Blogs", link: "/blogs" },
+  { menu: "About", link: "/about" },
+];
+---
+
+<div class="lg:hidden">
+  <div data-mobile-overlay class="menu-overlay bg-overlay/90"></div>
+  <div class="menu-group">
+    <div
+      data-mobile-theme-wrapper
+      class="min-w-[48px] theme-toggle-btn-wrapper"
+    >
+      <ThemeToggleBtn size="md" />
+    </div>
+    <div
+      data-mobile-menu
+      class="menu-container circle backdrop-filter backdrop-blur-[6px] min-w-[48px] relative"
+    >
+      <button
+        type="button"
+        data-mobile-trigger
+        aria-label="Open navigation menu"
+        aria-expanded="false"
+        class="absolute inset-0 w-full h-full opacity-0 z-full cursor-pointer"
+      ></button>
+      {
+        menus.map(({ menu, link }) => (
+          <a
+            aria-label={`Go to ${menu} page`}
+            class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium shadow-sm hover:bg-secondary/80 menu-item"
+            href={link}
+          >
+            {menu}
+          </a>
+        ))
+      }
+      <div
+        class="inline-flex items-center justify-between whitespace-nowrap text-sm font-medium shadow-sm menu-item about-me"
+      >
+        <div class="flex items-center">
+          <a
+            aria-label="Go to home page"
+            href="/"
+            class="prpb-icon font-semibold text-base"
+          >
+            PRPB
+          </a>
+        </div>
+        <div class="flex items-center">
+          <SocialIcons
+            githubClass="mr-[.8rem] github-icon"
+            linkedinClass="linkedin-icon"
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const overlay = document.querySelector<HTMLDivElement>("[data-mobile-overlay]");
+  const menuContainer = document.querySelector<HTMLDivElement>("[data-mobile-menu]");
+  const trigger = document.querySelector<HTMLButtonElement>("[data-mobile-trigger]");
+  const themeWrapper = document.querySelector<HTMLDivElement>(
+    "[data-mobile-theme-wrapper]",
+  );
+
+  function openMenu() {
+    if (!menuContainer || menuContainer.classList.contains("active")) return;
+    menuContainer.classList.add("active");
+    trigger?.classList.add("hidden");
+    trigger?.setAttribute("aria-expanded", "true");
+    themeWrapper?.classList.add("active");
+    overlay?.classList.add("active");
+    document.body.classList.add("lock");
+  }
+
+  function closeMenu() {
+    if (!menuContainer || !menuContainer.classList.contains("active")) return;
+    menuContainer.classList.remove("active");
+    trigger?.classList.remove("hidden");
+    trigger?.setAttribute("aria-expanded", "false");
+    themeWrapper?.classList.remove("active");
+    overlay?.classList.remove("active");
+    document.body.classList.remove("lock");
+  }
+
+  trigger?.addEventListener("click", (event) => {
+    event.preventDefault();
+    openMenu();
+  });
+
+  overlay?.addEventListener("click", closeMenu);
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMenu();
+  });
+
+  const desktopQuery = window.matchMedia("(min-width: 1024px)");
+  desktopQuery.addEventListener("change", (event) => {
+    if (event.matches) closeMenu();
+  });
+</script>
