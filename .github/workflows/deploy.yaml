@@ -1,10 +1,12 @@
 name: Deploy
-run-name: Deploy commit '${{ github.sha }}' (${{ github.head_ref || github.ref_name }}) to ${{ inputs.environment || 'staging' }} environment
+run-name: Deploy ${{ github.head_ref || github.ref_name }} to ${{ inputs.environment || 'staging' }} environment
 
 on:
   pull_request:
-    branches: [main]
-    types: [closed]
+    branches:
+      - main
+    types:
+      - closed
   workflow_dispatch:
     inputs:
       environment:
@@ -12,55 +14,29 @@ on:
         type: environment
         required: true
         default: staging
-      base-ref-sha:
-        description: "Base/reference commit SHA-256"
-        required: false
-        type: string
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ inputs.environment || 'staging' }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  setup:
+  build:
+    if: ${{ github.event.pull_request.merged == true || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-24.04
     outputs:
-      target_env: ${{ steps.set-target-env.outputs.target_env }}
-      short_sha: ${{ steps.set-short-sha.outputs.short_sha }}
-      branch_name: ${{ steps.sanitize-branch-name.outputs.branch_name }}
-    steps:
-      - name: Set target environment
-        id: set-target-env
-        run: echo "target_env=${{ inputs.environment || 'staging' }}" >> $GITHUB_OUTPUT
-
-      - name: Set short commit SHA
-        id: set-short-sha
-        run: echo "short_sha=${GITHUB_SHA:0:7}" >> $GITHUB_OUTPUT
-
-        # The artifact name cannot include these characters: Double quote ", Colon :, Less than <, Greater than >, Vertical bar |, Asterisk *, Question mark ?, Carriage return \r, Line feed \n, Backslash \, Forward slash /
-      - name: Sanitize branch name
-        id: sanitize-branch-name
-        run: |
-          raw="${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}"
-          echo "branch_name=$(echo "$raw" | sed 's/["<>:|*?\\\/\r\n]/_/g')" >> "$GITHUB_OUTPUT"
-
-  build:
-    needs: setup
-    if: |
-      needs.setup.result == 'success' &&
-      (github.event.pull_request.merged == true ||
-      github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-24.04
-    environment: ${{ needs.setup.outputs.target_env }}
+      build_id: ${{ steps.build-id.outputs.build_id }}
+    environment: ${{ inputs.environment || 'staging' }}
     timeout-minutes: 15
     steps:
+      # strictly pick and deploy merge commit since head_ref might be empty if the branch is deleted on merge and
+      # base_ref (main) is not stable enough (can be changed by another push, PR merge at anytime during the deployment)
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ inputs.base-ref-sha || github.sha }}
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.ref }}
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -69,24 +45,28 @@ jobs:
           check-latest: true
           cache: npm
 
-      - name: Cache dependencies
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        id: npm-cache
-        with:
-          path: ~/.npm
-          key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
-          restore-keys: ${{ runner.os }}-node-
-
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      # The artifact name cannot include these characters: Double quote ", Colon :, Less than <, Greater than >, 
+      # Vertical bar |, Asterisk *, Question mark ?, Carriage return \r, Line feed \n, Backslash \, Forward slash /
+      - name: Set build ID
+        id: build-id
+        env:
+          REF: ${{ github.head_ref || github.ref_name }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha || github.sha }}
+        run: |
+          ref_name="$(echo "$REF" | tr -c 'A-Za-z0-9._-' '_')"
+          short_sha="${SHA:0:7}"
+          echo "build_id=app__${ref_name}-${short_sha}" >> "$GITHUB_OUTPUT"
+
       - name: Build
-        run: npm run build -- --mode=${{ needs.setup.outputs.target_env}}
+        run: npm run build -- --mode=${{ inputs.environment || 'staging'}}
 
       - name: Upload build artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: app__${{ needs.setup.outputs.branch_name }}#${{ needs.setup.outputs.short_sha }}
+          name: ${{ steps.build-id.outputs.build_id }}
           path: dist/
           retention-days: 7
           if-no-files-found: error
@@ -94,19 +74,20 @@ jobs:
 
   deploy:
     needs:
-      - setup
       - build
-    if: needs.setup.result == 'success' && needs.build.result == 'success'
+    if: ${{ needs.build.result == 'success' }}
     runs-on: ubuntu-24.04
-    environment: ${{ needs.setup.outputs.target_env }}
+    environment: ${{ inputs.environment || 'staging' }}
     timeout-minutes: 15
     permissions:
       id-token: write
     steps:
+      # strictly pick and deploy merge commit since head_ref might be empty if the branch is deleted on merge and
+      # base_ref (main) is not stable enough (can be changed by another push, PR merge at anytime during the deployment)
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ inputs.base-ref-sha || github.sha }}
+          ref: ${{ github.event.pull_request.merge_commit_sha || github.ref }}
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
@@ -120,12 +101,12 @@ jobs:
       - name: Download build artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          name: app__${{ needs.setup.outputs.branch_name }}#${{ needs.setup.outputs.short_sha }}
+          name: ${{ needs.build.outputs.build_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: ${{ github.workspace }}/dist
 
       - name: Deploy Application
         uses: ./.github/actions/deploy
         with:
-          environment: ${{ needs.setup.outputs.target_env }}
+          environment: ${{ inputs.environment || 'staging' }}
           aws-region: ${{ vars.AWS_REGION }}
