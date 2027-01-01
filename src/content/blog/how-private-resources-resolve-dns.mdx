@@ -1,7 +1,14 @@
 ---
-layout: ../../layouts/BlogLayout.astro
+title: "resource ที่อยู่ใน private subnet สามารถ resolve DNS หากันได้ยังไง"
+description: "resource ใน private subnet ที่เชื่อมต่อ internet ไม่ได้ สามารถเข้าถึง DNS resolve ได้ยังไง"
+author: "Peerapon Boonkaweenapanon"
+publishDate: "2025-03-13"
+tags:
+  - AWS
+  - VPC
+thumbnail: "../../assets/blog/how-private-resources-resolve-dns/thumbnail.png"
 ---
-import { CodeBlock } from "@/components/blog/CodeBlock";
+import CodeBlock from "@/components/blog/CodeBlock.astro";
 import Image from "@/components/blog/Image.astro";
 
 ปกติแล้วเวลาเราจะเชื่อมต่อกับเว็บไซต์อะไรซักอย่างเราก็จะระบุ URL ของเว็บไซต์นั้นใช่ไหมครับ แล้วทีนี้ตัว URL ก็จะถูกแปลงเป็นเลข IP โดย DNS resolver ซึ่งโดยพื้นฐานแล้ว DNS resolver ที่เราใช้ ๆ กันก็มักจะเป็นของ ISP หรือของยอดนิยมอย่าง 8.8.8.8 (Google) หรือ 1.1.1.1 (Cloudflare) เป็นต้น
@@ -12,7 +19,7 @@ import Image from "@/components/blog/Image.astro";
 
 สมมติว่าเรามี EC2 กับ RDS อยู่ใน VPC เดียวกันแต่อยู่คนละ subnet แถม subnet ทั้ง 2 อันดันเป็น private subnet ทีนี้เวลา EC2 อยากเชื่อมต่อเข้าไปที่ RDS (ขอสมมติว่าเป็น MySQL) ตัวดังกล่าวก็สามารถทำได้โดยใช้คำสั่งประมาณนี้ใช่มั้ยครับ
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```bash
 mysql -h mysql-db-instance.cjwms4oogzwm.ap-southeast-1.rds.amazonaws.com -u admin
 ```

@@ -1,0 +1,97 @@
+---
+interface Props {
+  size?: "sm" | "md";
+}
+
+const { size = "md" } = Astro.props;
+
+const circleClass =
+  size === "sm"
+    ? "w-[2.2rem] h-[2.2rem] rounded-[2rem] border-2 border-[hsl(var(--menu-border))] backdrop-filter backdrop-blur-[6px]"
+    : "w-[3rem] h-[3rem] rounded-[2rem] border-2 border-[hsl(var(--menu-border))] backdrop-filter backdrop-blur-[6px]";
+
+const iconClass =
+  size === "sm"
+    ? "w-[1.25rem] h-[1.25rem] select-none"
+    : "w-[1.7rem] h-[1.7rem] select-none";
+---
+
+<button
+  type="button"
+  aria-label="Toggle color theme"
+  data-theme-toggle
+  class={`${circleClass} block p-0 bg-transparent text-foreground cursor-pointer overflow-hidden focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring`}
+>
+  <span
+    class="theme-toggle-sun w-full h-full flex items-center justify-center transition-transform duration-500 ease-menu"
+  >
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      class={iconClass}
+    >
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </span>
+  <span
+    class="theme-toggle-moon w-full h-full flex items-center justify-center transition-transform duration-500 ease-menu"
+  >
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+      class={iconClass}
+    >
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+    </svg>
+  </span>
+</button>
+
+<style is:global>
+  html .theme-toggle-sun,
+  html .theme-toggle-moon {
+    transform: rotate(0deg);
+  }
+
+  html.dark .theme-toggle-sun {
+    transform: rotate(-90deg) translateX(-100%);
+  }
+
+  html.dark .theme-toggle-moon {
+    transform: rotate(-270deg) translateX(-100%) rotate(-90deg);
+  }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>("[data-theme-toggle]").forEach(
+    (btn) => {
+      btn.addEventListener("click", () => {
+        const isDark = document.documentElement.classList.toggle("dark");
+        try {
+          localStorage.setItem("PRPB_THEME", isDark ? "dark" : "light");
+        } catch {
+          // Ignore storage errors in restricted browsing modes
+        }
+      });
+    },
+  );
+</script>

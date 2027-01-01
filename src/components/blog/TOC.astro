@@ -1,0 +1,156 @@
+---
+import TOCList, { type TocNode } from "@/components/blog/TOCList.astro";
+
+interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  headings: Heading[];
+}
+
+const { headings = [] } = Astro.props;
+
+function buildTocTree(items: Heading[]): TocNode[] {
+  if (items.length === 0) return [];
+  const floorDepth = items[0].depth;
+  const root: TocNode[] = [];
+  const stack: TocNode[] = [];
+
+  for (const item of items) {
+    const normalizedDepth = Math.max(item.depth, floorDepth);
+    const node: TocNode = {
+      depth: normalizedDepth,
+      slug: item.slug,
+      text: item.text,
+      children: [],
+    };
+
+    while (stack.length > 0 && stack[stack.length - 1].depth >= normalizedDepth) {
+      stack.pop();
+    }
+
+    if (stack.length === 0) {
+      root.push(node);
+    } else {
+      stack[stack.length - 1].children.push(node);
+    }
+    stack.push(node);
+  }
+
+  return root;
+}
+
+const tocTree = buildTocTree(headings);
+---
+
+{
+  tocTree.length > 0 && (
+    <>
+      <div
+        data-toc-overlay
+        class="fixed inset-0 bg-overlay/90 xl:hidden opacity-0 pointer-events-none transition-opacity duration-300 z-[1000]"
+      />
+      <nav
+        aria-label="Table of contents"
+        class="fixed h-dvh right-0 bottom-0 flex flex-row items-center text-sm z-[1010] pointer-events-none xl:pointer-events-auto"
+      >
+        <button
+          type="button"
+          data-toc-toggle
+          aria-label="Toggle table of contents"
+          aria-expanded="false"
+          class="pointer-events-auto w-7 my-auto py-4 rounded-l-xl cursor-pointer select-none border-y border-l border-r border-r-background bg-background relative -mr-[1px] block xl:hidden z-[1020] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+        >
+          <svg
+            data-toc-chevron
+            class="w-full h-full transition-transform duration-300"
+            viewBox="0 0 1024 1024"
+            aria-hidden="true"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M768 903.232l-50.432 56.768L256 512l461.568-448 50.432 56.768L364.928 512z"
+              fill="currentColor"
+            />
+          </svg>
+        </button>
+        <div
+          data-toc-drawer
+          class="pointer-events-auto relative break-words overflow-y-auto w-[300px] max-w-[85vw] h-dvh pt-4 lg:pt-[3.3rem] bg-background hidden xl:flex flex-col items-center border-l scrollbar-hide z-[1010]"
+        >
+          <div class="py-6 text-lg font-semibold select-none">
+            Table of content
+          </div>
+          <div class="pr-4 pl-2 pb-8 w-full flex-1 overflow-y-auto scrollbar-hide">
+            <TOCList nodes={tocTree} isRoot />
+          </div>
+        </div>
+      </nav>
+    </>
+  )
+}
+
+<script>
+  const overlay = document.querySelector<HTMLDivElement>("[data-toc-overlay]");
+  const toggleBtn = document.querySelector<HTMLButtonElement>("[data-toc-toggle]");
+  const chevron = document.querySelector<SVGElement>("[data-toc-chevron]");
+  const drawer = document.querySelector<HTMLDivElement>("[data-toc-drawer]");
+  const desktopQuery = window.matchMedia("(min-width: 1280px)");
+
+  let isOpen = false;
+
+  function setDrawerOpen(nextOpen: boolean) {
+    if (desktopQuery.matches) {
+      nextOpen = false;
+    }
+    isOpen = nextOpen;
+
+    toggleBtn?.setAttribute("aria-expanded", String(isOpen));
+    chevron?.classList.toggle("rotate-180", isOpen);
+
+    if (isOpen) {
+      overlay?.classList.remove("opacity-0", "pointer-events-none");
+      overlay?.classList.add("opacity-100", "pointer-events-auto");
+      drawer?.classList.remove("hidden");
+      drawer?.classList.add("flex");
+      document.body.classList.add("lock");
+    } else {
+      overlay?.classList.add("opacity-0", "pointer-events-none");
+      overlay?.classList.remove("opacity-100", "pointer-events-auto");
+      drawer?.classList.add("hidden");
+      drawer?.classList.remove("flex");
+      document.body.classList.remove("lock");
+    }
+  }
+
+  toggleBtn?.addEventListener("click", () => {
+    setDrawerOpen(!isOpen);
+  });
+
+  overlay?.addEventListener("click", () => {
+    setDrawerOpen(false);
+  });
+
+  document.querySelectorAll<HTMLAnchorElement>("[data-toc-link]").forEach((link) => {
+    link.addEventListener("click", () => {
+      if (isOpen) {
+        setDrawerOpen(false);
+      }
+    });
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && isOpen) {
+      setDrawerOpen(false);
+    }
+  });
+
+  desktopQuery.addEventListener("change", (event) => {
+    if (event.matches && isOpen) {
+      setDrawerOpen(false);
+    }
+  });
+</script>

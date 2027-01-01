@@ -1,42 +1,75 @@
 ---
 import { parse } from "node-html-parser";
 
-const { url, size } = Astro.props;
+interface Props {
+  url: string;
+  size?: number;
+}
 
-const res = await fetch(url, {
-  headers: {
-    "User-Agent": "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
-  },
-});
-const html = await res.text();
-const root = parse(html);
-const title = root.querySelector("title")?.innerText;
-const description = root
-  .querySelector("meta[name='description']")
-  ?.getAttribute("content");
+const { url, size = 180 } = Astro.props;
+
+let title = url;
+let description = "";
+
+try {
+  const parsedUrl = new URL(url);
+  title = parsedUrl.hostname;
+
+  const res = await fetch(url, {
+    headers: {
+      "User-Agent": "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+    },
+    signal: AbortSignal.timeout(5000),
+  });
+
+  if (res.ok) {
+    const html = await res.text();
+    const root = parse(html);
+    const fetchedTitle = root.querySelector("title")?.innerText?.trim();
+    const fetchedDescription = root
+      .querySelector("meta[name='description']")
+      ?.getAttribute("content")
+      ?.trim();
+
+    if (fetchedTitle) title = fetchedTitle;
+    if (fetchedDescription) description = fetchedDescription;
+  }
+} catch {
+  // Fallback to URL/hostname if link preview fetch fails or times out
+}
+
+const faviconSrc = `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(url)}&size=${size}`;
 ---
 
 <a
   href={url}
   target="_blank"
   rel="noopener noreferrer"
+  data-card-link
   aria-label={`Open link ${url} in a new tab`}
+  class="block my-4 hover:opacity-85 transition-opacity"
 >
   <div
-    class="bg-secondary/70 w-full h-28 border border-border rounded-lg flex select-none text-link"
+    class="bg-secondary/70 w-full h-28 border border-border rounded-lg flex select-none text-link overflow-hidden"
   >
-    <div class="basis-1/5 flex justify-center items-center border-r">
+    <div class="basis-1/5 shrink-0 flex justify-center items-center border-r">
       <img
-        src={`https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${url}&size=${size ?? 180}`}
-        width="35%"
-        alt="favicon"
+        src={faviconSrc}
+        alt=""
+        class="w-[35%] max-w-12 h-auto"
         draggable="false"
         loading="lazy"
       />
     </div>
-    <div class="flex flex-col justify-center basis-4/5 px-6">
-      <div class="text-base text-ellipsis font-medium pb-2">{title}</div>
-      <div class="text-sm text-ellipsis">{description}</div>
+    <div class="flex flex-col justify-center basis-4/5 min-w-0 px-6">
+      <div class="text-base font-medium pb-1 truncate">{title}</div>
+      {
+        description && (
+          <div class="text-sm hidden sm:block line-clamp-2 opacity-85">
+            {description}
+          </div>
+        )
+      }
     </div>
   </div>
 </a>

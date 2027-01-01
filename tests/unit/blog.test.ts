@@ -1,44 +1,126 @@
-import { it, expect, describe, beforeAll } from "vitest";
-import { globSync } from "glob";
-import { readFileSync } from "node:fs";
+import { it, expect, describe } from "vitest";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import {
-  type BlogDetail,
-  type BlogIndexData,
-} from "@/components/blogs/BlogList";
+import { ALLOWED_TAGS } from "@/lib/tags";
 
-// Get all blog (.mdx) files
-const mdxFiles = globSync("./src/pages/blog/*.mdx");
+const BLOG_CONTENT_DIR = path.join(process.cwd(), "src/content/blog");
+const mdxFiles = readdirSync(BLOG_CONTENT_DIR)
+  .filter((file) => file.endsWith(".mdx"))
+  .sort();
 
-// All currently available tags and blogs from index file
-let availableTags: string[] = [];
-let indexedBlogs: Record<string, BlogDetail> = {};
-beforeAll(() => {
-  const indexFilePath = path.join(
-    process.cwd(),
-    import.meta.env.PUBLIC_INDEX_FILE ?? "/data/index.json",
-  );
-  const indexData = JSON.parse(
-    readFileSync(indexFilePath, "utf-8"),
-  ) as BlogIndexData;
-  availableTags = indexData.tags;
-  indexedBlogs = indexData.blogs;
-});
+type ParsedFrontmatter = {
+  title?: string;
+  description?: string;
+  author?: string;
+  publishDate?: string;
+  tags: string[];
+  thumbnail?: string;
+};
 
-describe("index file blogs", () => {
-  it("should use available tags", () => {
-    Object.values(indexedBlogs).forEach((blog) => {
-      expect(availableTags).containSubset(blog.tags);
-    });
+function parseFrontmatter(content: string): {
+  frontmatter: ParsedFrontmatter;
+  body: string;
+} {
+  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!match) {
+    throw new Error("Missing YAML frontmatter block");
+  }
+
+  const [, rawYaml, body] = match;
+  const frontmatter: ParsedFrontmatter = { tags: [] };
+  let inTagsList = false;
+
+  for (const rawLine of rawYaml.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+
+    if (inTagsList && line.startsWith("- ")) {
+      frontmatter.tags.push(line.slice(2).trim().replace(/^["']|["']$/g, ""));
+      continue;
+    }
+
+    inTagsList = false;
+    const kvMatch = line.match(/^([a-zA-Z0-9_]+):\s*(.*)$/);
+    if (!kvMatch) continue;
+
+    const [, key, rawValue] = kvMatch;
+    const value = rawValue.trim().replace(/^["']|["']$/g, "");
+
+    if (key === "tags") {
+      if (rawValue.trim().startsWith("[")) {
+        frontmatter.tags = rawValue
+          .trim()
+          .slice(1, -1)
+          .split(",")
+          .map((item) => item.trim().replace(/^["']|["']$/g, ""))
+          .filter(Boolean);
+      } else {
+        inTagsList = true;
+      }
+    } else if (
+      key === "title" ||
+      key === "description" ||
+      key === "author" ||
+      key === "publishDate" ||
+      key === "thumbnail"
+    ) {
+      frontmatter[key] = value;
+    }
+  }
+
+  return { frontmatter, body };
+}
+
+describe("blog content collection", () => {
+  it("has at least one blog post", () => {
+    expect(mdxFiles.length).toBeGreaterThan(0);
   });
-});
 
-mdxFiles.forEach((filePath) => {
-  const fileName = path.basename(filePath);
-  const slug = fileName.replace(".mdx", "");
-  describe(fileName, () => {
-    it("should exist in index file", () => {
-      expect(indexedBlogs).toHaveProperty(slug);
+  mdxFiles.forEach((fileName) => {
+    const filePath = path.join(BLOG_CONTENT_DIR, fileName);
+    const slug = fileName.replace(/\.mdx$/, "");
+    const raw = readFileSync(filePath, "utf-8");
+    const { frontmatter, body } = parseFrontmatter(raw);
+
+    describe(fileName, () => {
+      it("has valid required frontmatter fields", () => {
+        expect(frontmatter.title).toBeTruthy();
+        expect(frontmatter.description).toBeTruthy();
+        expect(frontmatter.author).toBeTruthy();
+        expect(frontmatter.publishDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(frontmatter.tags.length).toBeGreaterThan(0);
+      });
+
+      it("uses only defined ALLOWED_TAGS", () => {
+        expect([...ALLOWED_TAGS]).toEqual(
+          expect.arrayContaining(frontmatter.tags),
+        );
+      });
+
+      it("references an existing thumbnail if specified", () => {
+        if (!frontmatter.thumbnail) return;
+        const resolvedThumb = path.resolve(
+          BLOG_CONTENT_DIR,
+          frontmatter.thumbnail,
+        );
+        expect(existsSync(resolvedThumb)).toBe(true);
+      });
+
+      it("references only existing <Image> assets", () => {
+        const imageMatches = [...body.matchAll(/<Image\b[^>]*filename="([^"]+)"/g)];
+        for (const match of imageMatches) {
+          const filename = match[1];
+          const assetPath = path.join(
+            process.cwd(),
+            "src/assets/blog",
+            slug,
+            filename,
+          );
+          expect(existsSync(assetPath), `Missing asset: ${assetPath}`).toBe(
+            true,
+          );
+        }
+      });
     });
   });
 });

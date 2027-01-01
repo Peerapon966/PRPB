@@ -1,0 +1,14 @@
+---
+import SocialIcons from "@/components/ui/SocialIcons.astro";
+---
+
+<div
+  class="w-full h-[3.3rem] select-none md:border-t-2 flex justify-between items-center px-6 md:px-16 bg-background"
+>
+  <div class="opacity-70 text-foreground text-sm">
+    © {new Date().getFullYear()} PRPB
+  </div>
+  <div class="hidden md:flex items-center">
+    <SocialIcons />
+  </div>
+</div>

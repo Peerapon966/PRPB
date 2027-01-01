@@ -1,7 +1,14 @@
 ---
-layout: ../../layouts/BlogLayout.astro
+title: "เรารันคำสั่ง cdk bootstrap ไปทำไม"
+description: "เรารันคำสั่ง cdk bootstrap ไปทำไม รันแล้วเกิดอะไรขึ้น ไม่รันได้มั้ย"
+author: "Peerapon Boonkaweenapanon"
+publishDate: "2025-03-31"
+tags:
+  - AWS
+  - CDK
+thumbnail: "../../assets/blog/what-happens-when-we-bootstrap-cdk/thumbnail.png"
 ---
-import { CodeBlock } from "@/components/blog/CodeBlock";
+import CodeBlock from "@/components/blog/CodeBlock.astro";
 import Image from "@/components/blog/Image.astro";
 
 ย้อนกลับไปสมัยที่ผมพึ่งเคยใช้ CDK เป็นครั้งแรก ในเอกสารของ CDK จะเขียนเอาไว้ว่าให้เริ่มจากการรัน cdk bootstrap ก่อน ตัวผมในตอนนั้นที่แค่อยากจะให้ CDK มันสร้าง EC2 ให้ซักตัว ก็เลยรันคำสั่งตามที่มันบอกโดยไม่ขัดขืนซักนิดครับ
@@ -54,7 +61,7 @@ iam role จะมีทั้งหมด 5 อัน ซึ่งจะมี�
 
 permission ของ role อันนี้ก็จะเป็นการอนุญาต action ที่จำเป็นสำหรับการอัพโหลดไฟล์ขึ้น S3 เช่น S3:PutObject หรือ kms:Encrypt เป็นต้น
 
-<CodeBlock client:visible foldable summary="Permissions">
+<CodeBlock foldable summary="Permissions">
 ```json
 {
   "Version": "2012-10-17",
@@ -102,7 +109,7 @@ role อันนี้ก็คล้าย ๆ S3 ที่ว่าเมื�
 
 permission ของ role นี้ก็น่าจะเดากันได้ ก็คืออนุญาต action จำพวก ECR:PutImage, ECR:InitiateLayerUpload เป็นต้น
 
-<CodeBlock client:visible foldable summary="Permissions">
+<CodeBlock foldable summary="Permissions">
 ```json
 {
   "Version": "2012-10-17",
@@ -138,7 +145,7 @@ permission ของ role นี้ก็น่าจะเดากันได
 
 permission ของ role นี้ก็เลยจะครอบคลุม service หลายอย่างมาก แต่ว่าจะเป็นแบบ read only เพื่ออ่านข้อมูลเฉย ๆ และไม่มี permission สำหรับทำ kms:Decrypt เพื่อป้องกันไม่ให้ CDK ไปอ่านข้อมูลที่ถูกเข้ารหัสไว้
 
-<CodeBlock client:visible foldable summary="Permissions">
+<CodeBlock foldable summary="Permissions">
 ```json
 {
   "Version": "2012-10-17",
@@ -2590,7 +2597,7 @@ permission ของ role นี้ก็เลยจะครอบคลุม
 
 role ตัวนี้เป็น role สำหรับใช้ในการ deploy CloudFormation ครับ ก็จะอนุญาต action เกี่ยวกับ CloudFormation รวมถึง service ที่เกี่ยวข้องเพื่อให้ CDK สามารถ deploy CloudFormation stack ได้ รวมถึงอนุญาต iam:PassRole สำหรับให้ CDK สามารถมอบ execution role ให้กับ CloudFormation ในตอนที่ deploy stack ได้
 
-<CodeBlock client:visible foldable summary="Permissions">
+<CodeBlock foldable summary="Permissions">
 ```json
 {
   "Version": "2012-10-17",
@@ -2696,7 +2703,7 @@ role นี้เป็น role เพียงตัวเดียวที่
 
 แต่ถ้าสมมติผมอยากติด policy อื่น เช่น AmazonS3ReadOnlyAccess แทน AdministratorAccess เราก็แค่ระบุ ARN ของ policy ที่ต้องการเข้าไปที่ option `--cloudformation-execution-policies` ด้วยแค่นั้นก็พอครับ เช่น
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```bash
 cdk bootstrap aws://<account_id>/<region> --cloudformation-execution-policies arn:aws:iam::aws:policy/AmazonS3ReadOnlyAccess
 ```
@@ -2712,7 +2719,7 @@ cdk bootstrap aws://<account_id>/<region> --cloudformation-execution-policies ar
 
 เลยทำให้เวลาเรารันคำสั่งใช้งาน CDK เราจะต้องมี permission ที่อนุญาตให้ assume role ที่จำเป็นทั้ง 4 อัน (อีกอันนึงเป็นของ CloudFormation เพราะงั้นไม่นับ) ได้ด้วย ซึ่งด้วยความที่ role ทุกอันจะมีชื่อขึ้นต้นด้วย “cdk-“ อย่างที่บอกไปตอนต้น permission ที่นิยมใช้กันก็เลยจะเป็นแบบนี้ครับ
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```json
 {
   "Version": "2012-10-17",
@@ -2757,7 +2764,7 @@ cdk bootstrap aws://<account_id>/<region> --cloudformation-execution-policies ar
 
 เช่น ถ้าผมอยาก deploy จาก account 123456789012 มาที่ account ของผม ผมก็แค่รันคำสั่งด้านล่างนี้ครับ
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```bash
 cdk bootstrap aws://<account_id>/<region> --trust 123456789012 --trust-for-lookup 123456789012
 ```
@@ -2767,7 +2774,7 @@ cdk bootstrap aws://<account_id>/<region> --trust 123456789012 --trust-for-looku
 
 ขอปิดท้ายบทความด้วยการทดลอง deploy CDK แบบง่าย ๆ ละกันครับ โดยผมจะ deploy Lambda function 2 ตัว ตัวแรกจะใช้ source code จากไฟล์ codes/index.mjs ที่เป็น JavaScript ธรรมดา ส่วนอีกตัวนึงจะใช้ Dockerfile ที่อยู่ใน codes/Dockerfile ครับ
 
-<CodeBlock client:visible foldable summary="CDK code">
+<CodeBlock foldable summary="CDK code">
 ```typescript
 import * as cdk from "aws-cdk-lib";
 import { Construct } from "constructs";
@@ -2794,7 +2801,7 @@ export class CdkStack extends cdk.Stack {
 ```
 </CodeBlock>
 
-<CodeBlock client:visible foldable summary="codes/index.mjs">
+<CodeBlock foldable summary="codes/index.mjs">
 ```javascript
 export const handler = async (event) => {
   const response = {
@@ -2806,7 +2813,7 @@ export const handler = async (event) => {
 ```
 </CodeBlock>
 
-<CodeBlock client:visible foldable summary="codes/Dockerfile">
+<CodeBlock foldable summary="codes/Dockerfile">
 ```dockerfile
 FROM public.ecr.aws/lambda/nodejs:22
 

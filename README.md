@@ -1,108 +1,123 @@
 # PRPB (prpblog.com)
 
-Welcome to the source code for [prpblog.com](https://prpblog.com). This document serves as a quick reference for the project architecture and setup.
+Welcome to the source code for [prpblog.com](https://prpblog.com). This document serves as a quick reference for the project architecture, content workflow, and setup.
 
 ## Architecture & Tech Stack
 
-The project consists of three main parts:
+The project is a fully static site organized into two main parts:
 
 1. **Frontend (Web)**
-   - Framework: Astro for static site generation.
-   - Styling: Tailwind CSS with shadcn/ui (React components).
-   - Content: Markdown / MDX (`@astrojs/mdx`) for blog posts.
+   - Framework: Astro 5 for static site generation (`@astrojs/mdx`, `@astrojs/sitemap`).
+   - Components: Native `.astro` components for layout/navigation/blog UI, with React (`@astrojs/react`) for interactive filtering on `/blogs`.
+   - Styling: Tailwind CSS.
+   - Content & Assets: Astro Content Collections (`src/content/blog/*.mdx`) with schema validation in `src/content.config.ts`, and `astro:assets` for automatic WebP/responsive image optimization.
    - Hosting: AWS S3 + CloudFront (managed via Terraform).
 
-2. **Backend (API & Database)**
-   - Provider: Supabase.
-   - Access: Supabase Data API for querying.
-
-3. **Infrastructure & CI/CD**
+2. **Infrastructure & CI/CD**
    - IaC: Terraform (`terraform/` directory).
-   - Pipelines: GitHub Actions (`.github/workflows/`).
+   - Pipelines: GitHub Actions (`.github/workflows/test.yaml`, `.github/workflows/deploy.yaml`).
 
 ## Environments
 
 The project utilizes four environments:
-- Local: Docker + Supabase Dev.
-- Dev: AWS infrastructure + Supabase Dev.
-- Staging: AWS infrastructure + Supabase Dev.
-- Prod: AWS infrastructure + Supabase Prod.
-
-Note: Supabase only has two environments (Dev and Prod). The `dev` database is shared across Local, Dev, and Staging.
+- **Local**: Docker (`node:24`) or local Node.js dev server.
+- **Dev**: AWS S3 + CloudFront (deployed locally via `scripts/deploy-dev.sh`).
+- **Staging**: AWS S3 + CloudFront (deployed via GitHub Actions on merge to `main` or manual dispatch).
+- **Prod**: AWS S3 + CloudFront at `prpblog.com` (deployed via GitHub Actions manual dispatch).
 
 ## Getting Started
 
 ### Prerequisites
-- Node.js
-- Docker & Docker Compose
-- Supabase CLI
-- Terraform
+- Node.js 24+ (or Docker & Docker Compose)
+- Terraform & AWS CLI (only required for infrastructure/deployments)
 
 ### Local Development
 
-1. **Environment Variables**: Make sure you have `.env.development` or `.env.local` configured in the root of your project.
-2. **Supabase Dev**:
-   - Open `supabase/config.toml` and replace `<project_id>` with your Supabase dev instance ID.
-   - If using the CLI locally, you can start the local Supabase instance with `supabase start` (or connect directly to your remote dev DB).
-   - Once the local instance is running, you can access the **Supabase Studio** dashboard at http://localhost:54323. This UI allows you to inspect tables, manage data, write SQL queries, and view logs locally.
-   - The Local API is accessible at http://localhost:54321, and you can connect directly to the local database at `postgresql://postgres:postgres@localhost:54322/postgres`.
-3. **Start Frontend**:
+1. **Environment Variables** (optional): Create `.env.local` in the project root if you want to override defaults:
+   ```env
+   PUBLIC_BLOG_ITEMS_PER_PAGE=12
+   ```
+2. **Start Frontend**:
    - Using Docker:
      ```sh
      docker compose up -d
      ```
-     This maps `.env.local` to `.env.development` inside the container and starts the Astro server. Stop it with `docker compose down`.
+     Starts the Astro dev server inside a `node:24` container using `.env.local`. Stop it with `docker compose down`.
    - Using Node natively:
      ```sh
      npm install
      npm run dev
      ```
-4. The site will be running at http://localhost:43210.
+3. The site will be running at http://localhost:43210.
 
-## Content Management (Blogs & Tags)
+## Content Management (Blogs, Tags & Assets)
 
-Writing a new blog post requires strict tag management.
-- Location: Add new `.mdx` files to `src/pages/blog/`.
-- Assets: Place related images in `src/assets/blog/<post-slug>/`.
-- Tags Validation: Every blog post must use tags that already exist in the Supabase `tags` table.
-- Before deployment, unit tests will run to verify that no invalid tags are used in your MDX frontmatter. If an invalid tag is found, the pipeline will fail.
+Blog posts are managed with **Astro Content Collections** and validated at both test time and build time.
 
-## Testing
+- **Location**: Add new `.mdx` files to `src/content/blog/<post-slug>.mdx` with frontmatter:
+  ```mdx
+  ---
+  title: "Post Title"
+  description: "Short summary of the post"
+  author: "Peerapon Boonkaweenapanon"
+  publishDate: "2026-04-24"
+  tags:
+    - AWS
+    - S3
+  thumbnail: "../../assets/blog/<post-slug>/thumbnail.png"
+  ---
+  import CodeBlock from "@/components/blog/CodeBlock.astro";
+  import Image from "@/components/blog/Image.astro";
+  import Link from "@/components/blog/Link.astro";
+  ```
+- **Assets**: Place post images in `src/assets/blog/<post-slug>/` and render them in MDX with `<Image filename="01.png" altText="..." />`. Astro automatically optimizes them into responsive WebP images during build.
+- **Code Blocks**: Wrap fenced code blocks in `<CodeBlock>` (or `<CodeBlock foldable summary="...">` for collapsible sections).
+- **Tags Validation**: Allowed tags are defined in `src/lib/tags.ts` (`ALLOWED_TAGS`). To introduce a new tag, add it there first—both the Content Collection schema (`src/content.config.ts`) and unit tests (`tests/unit/blog.test.ts`) will fail if an undefined tag or missing image asset is referenced.
 
-The project uses a combination of unit and end-to-end tests to ensure stability.
-- Unit Tests (Vitest):
+## Testing & Linting
+
+- **Lint (ESLint)**:
+  ```sh
+  npm run lint
+  ```
+- **Unit Tests (Vitest)**:
   ```sh
   npm run test:unit
   ```
-  Primarily used to validate component logic and blog metadata (tags).
-- E2E Tests (Playwright):
+  Validates every blog post's required frontmatter, `ALLOWED_TAGS` membership, thumbnail path, and referenced `<Image>` assets.
+- **E2E Tests (Playwright)**:
   ```sh
   npm run test:e2e
   ```
+  Covers navigation, responsive header & theme toggle, `/blogs` filtering & URL sync, code blocks, and TOC drawer behavior.
 
 ## Infrastructure & Deployment
 
 ### Terraform Management
-Infrastructure is defined in the `terraform/` directory.
-- State is managed per environment (`backend-development.hcl`, `backend-production.hcl`, etc.).
-- Variables are defined in `terraform/tfvars/`.
+Infrastructure is defined in `terraform/`:
+- Backend state configs: `terraform/init/backend-dev.hcl`, `backend-staging.hcl`, `backend-prod.hcl`.
+- Environment variables: `terraform/tfvars/`.
 
 ### Deployments
-Deployments are handled automatically by GitHub Actions (`deploy.yml`). However, you can manually trigger a deployment to the `dev` environment locally using the provided shell script:
+Staging and production deployments are handled by GitHub Actions (`.github/workflows/deploy.yaml`). You can also deploy manually to the `dev` environment locally:
 
 ```sh
-# Deploys to Dev, applies Terraform, and auto-approves changes
+# Build and sync static site to the dev S3 bucket + invalidate CloudFront
 npm run deploy
 
-# Which maps to:
-# bash scripts/deploy-dev.sh --deploy-terraform --auto-approve-terraform
+# Also run terraform apply (with optional auto-approve)
+npm run deploy -- --deploy-terraform --auto-approve-terraform
 ```
 
 ## Key Directories
 
-- `.github/`: CI/CD workflows and actions.
-- `src/`: Astro pages, React components (`components/ui`), layouts, and MDX blogs.
-- `supabase/`: Database migrations, seed data, and Supabase config.
-- `terraform/`: AWS Infrastructure code (S3, CloudFront, etc.).
-- `scripts/`: Utility scripts like `deploy-dev.sh`.
-- `tests/`: Vitest and Playwright test suites.
+- `.github/`: CI/CD workflows (`test.yaml`, `deploy.yaml`) and composite deploy action.
+- `src/content/blog/`: MDX blog posts (Content Collection).
+- `src/assets/blog/`: Source blog images optimized by `astro:assets`.
+- `src/components/`: Astro and React UI components (`header/`, `footer/`, `blog/`, `blogs/`, `ui/`).
+- `src/layouts/`: Base and blog page layouts (`Layout.astro`, `BlogLayout.astro`).
+- `src/pages/`: Astro routes (`index.astro`, `about.astro`, `blogs.astro`, `blog/[slug].astro`).
+- `src/lib/`: Shared utilities and `ALLOWED_TAGS` registry.
+- `terraform/`: AWS infrastructure code (S3, CloudFront, ACM, Route 53).
+- `scripts/`: Local deployment script (`deploy-dev.sh`).
+- `tests/`: Vitest unit tests (`tests/unit/`) and Playwright E2E tests (`tests/e2e/`).

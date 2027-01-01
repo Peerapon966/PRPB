@@ -1,7 +1,15 @@
 ---
-layout: ../../layouts/BlogLayout.astro
+title: "S3 Presigned URL VS CloudFront Signed URL"
+description: "อธิบายเครื่องมือ 2 อย่างจาก 2 service ที่ชื่อคล้ายจนแทบนึกว่าเป็นญาติกัน"
+author: "Peerapon Boonkaweenapanon"
+publishDate: "2025-04-15"
+tags:
+  - AWS
+  - S3
+  - CloudFront
+thumbnail: "../../assets/blog/s3-presigned-url-vs-cloudfront-signed-url/thumbnail.png"
 ---
-import { CodeBlock } from "@/components/blog/CodeBlock";
+import CodeBlock from "@/components/blog/CodeBlock.astro";
 import Image from "@/components/blog/Image.astro";
 import Link from "@/components/blog/Link.astro";
 
@@ -67,7 +75,7 @@ S3 presigned URL คือ URL ที่เอาไว้ใช้สำหร�
 
 ตัวอย่าง code ด้านล่างนี้จะสร้าง presigned URL สำหรับอัปโหลดไฟล์ที่ชื่อ `game-of-the-day.txt` เข้าไปที่ bucket `my-bucket-09e54cfa` ซึ่ง URL นี้จะมีอายุอยู่ได้ 5 นาที
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```python
 import boto3
 from botocore.exceptions import ClientError
@@ -90,7 +98,7 @@ def generate_presigned_url():
 
 เวลาใช้ก็สามารถใช้แบบ URL ทั่วไป ตัวอย่างเช่น ถ้าใช้กับ curl ก็จะเป็นประมาณด้านล่างนี้
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```bash
 curl -X PUT -T "game-of-the-day.txt" "<presigned-URL>"
 ```
@@ -100,7 +108,7 @@ curl -X PUT -T "game-of-the-day.txt" "<presigned-URL>"
 
 หรืออย่างอันนี้จะสร้าง presigned URL สำหรับ list ไฟล์ที่อยู่ใน bucket `my-bucket-09e54cfa`
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```python
 import boto3
 from botocore.exceptions import ClientError
@@ -156,7 +164,7 @@ CloudFront signed URL คือฟีเจอร์ของ CloudFront ที�
 
 ทีนี้เราจะใช้ signed URL ทำให้เราไม่สามารถเปิดรูปภาพด้วย URL ที่ว่ามานี่ได้อีกต่อไป โดยก่อนอื่นก็เริ่มจากเตรียม keypair ก่อน ซึ่งในครั้งนี้ผมจะใช้ openssl สร้าง keypair นี้ขึ้นมา (AWS ระบุไว้ว่า keypair ที่ใช้จะต้องเป็น SSH-2 RSA 2048-bit เท่านั้น)
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```bash
 openssl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048
 openssl rsa -in private.pem -pubout -out public.pem
@@ -165,7 +173,7 @@ openssl rsa -in private.pem -pubout -out public.pem
 
 จากนั้นก็สร้าง public key บน CloudFront ด้วย public key ที่เราสร้างขึ้นมาเมื่อกี้
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```bash
 aws cloudfront create-public-key --public-key-config "CallerReference=my-public-key,Name=my-public-key,EncodedKey=$(cat public.pem)"
 ```
@@ -173,7 +181,7 @@ aws cloudfront create-public-key --public-key-config "CallerReference=my-public-
 
 สร้าง key group แล้วใส่ public key เมื่อกี้เข้าไป (เราสามารถใส่ key เข้าไปใน key group ได้สูงสุด 5 อัน เผื่อกรณีที่ต้องการ rotate key)
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```bash
 aws cloudfront create-key-group --key-group-config "Name=my-key-group,Items=<public-key-id>"
 ```
@@ -195,7 +203,7 @@ aws cloudfront create-key-group --key-group-config "Name=my-key-group,Items=<pub
 
 **_NOTE:_** ในกรณีที่มี keypair หลายอัน สามารถเปลี่ยน private key และ keypair ID ที่ใช้เพื่อ rotate key ได้
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```javascript
 import { getSignedUrl } from "@aws-sdk/cloudfront-signer";
 import { readFileSync } from "fs";
@@ -228,7 +236,7 @@ function signURL() {
 
 ซึ่งพอเราระบุ policy เอง พวกข้อมูลอื่น ๆ เช่น URL, dateLessThan, ฯลฯ เราก็จะใส่เข้าไปใน policy เลย ไม่เอามาระบุแยกแบบ code ด้านบนเมื่อกี้ครับ
 
-<CodeBlock client:visible>
+<CodeBlock>
 ```javascript
 import { getSignedUrl } from "@aws-sdk/cloudfront-signer";
 import { readFileSync } from "fs";

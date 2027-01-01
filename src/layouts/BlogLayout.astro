@@ -1,161 +1,84 @@
 ---
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import "@/styles/globals.css";
-import "@fontsource/prompt/300.css";
-import "@fontsource/prompt/400.css";
-import "@fontsource/prompt/500.css";
-import "@fontsource/prompt/600.css";
-import "@fontsource/prompt/700.css";
-import { Header } from "@/components/header/Header";
-import { Footer } from "@/components/footer/Footer";
+import { Image } from "astro:assets";
+import type { ImageMetadata } from "astro";
+import Layout from "@/layouts/Layout.astro";
 import { Tag } from "@/components/blogs/Tag";
-import { TOC } from "@/components/blog/TOC";
-import { type BlogIndexData } from "@/components/blogs/BlogList";
+import TOC from "@/components/blog/TOC.astro";
 
-const { file, headings } = Astro.props;
-const slug = path.basename(file, ".mdx");
-const indexFilePath = path.join(
-  process.cwd(),
-  import.meta.env.PUBLIC_INDEX_FILE ?? "/data/index.json",
-);
-const indexData = JSON.parse(
-  readFileSync(indexFilePath, "utf-8"),
-) as BlogIndexData;
-const blog = indexData.blogs[slug];
-const keywords = [
-  ...new Set(["AWS", "blog", "cloud", ...(blog?.tags ?? [])]),
-].join(", ");
+interface Heading {
+  depth: number;
+  slug: string;
+  text: string;
+}
+
+interface Props {
+  title: string;
+  description: string;
+  author: string;
+  publishDate: string;
+  tags: string[];
+  thumbnail?: ImageMetadata;
+  headings?: Heading[];
+}
+
+const {
+  title,
+  description,
+  author,
+  publishDate,
+  tags,
+  thumbnail,
+  headings = [],
+} = Astro.props;
+
+const keywords = [...new Set(["AWS", "blog", "cloud", ...tags])].join(", ");
+const thumbnailWidths = thumbnail
+  ? [...[640, 1280].filter((w) => w < thumbnail.width), thumbnail.width]
+  : [];
 ---
 
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
-    <meta name="generator" content={Astro.generator} />
-    <meta name="description" content={blog?.description} />
-    <meta name="keywords" content={keywords} />
-    <meta name="author" content={blog?.author} />
-    <meta name="robots" content="index, follow" />
-    <meta name="googlebot" content="index, follow" />
-    <meta name="bingbot" content="index, follow" />
-    <meta name="yandexbot" content="index, follow" />
-    <meta
-      name="sitemap"
-      content="/sitemap-index.xml"
-    />
-    <title>{blog?.title + " | PRPB"}</title>
-    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="shortcut icon" href="/favicon.ico" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="apple-mobile-web-app-title" content="PRPB" />
-    <link rel="manifest" href="/site.webmanifest" />
-    <script>
-      const preferredTheme =
-        localStorage && localStorage.getItem("PRPB_THEME")
-          ? localStorage.getItem("PRPB_THEME")
-          : window.matchMedia("(prefers-color-scheme: dark)").matches
-            ? "dark"
-            : "light";
-
-      if (preferredTheme === "dark")
-        document.documentElement.classList.add("dark");
-
-      if (localStorage) {
-        const observer = new MutationObserver(() => {
-          localStorage.setItem(
-            "PRPB_THEME",
-            document.documentElement.classList.contains("dark")
-              ? "dark"
-              : "light",
-          );
-        });
-        observer.observe(document.documentElement, {
-          attributes: true,
-          attributeFilter: ["class"],
-        });
-      }
-    </script>
-  </head>
-  <body>
-    <header>
-      <Header client:idle />
-    </header>
-    <main class="relative">
-      <div
-        class="max-w-screen-md mx-auto px-4 break-word whitespace-pre-line text-wrap pt-0 md:pt-[3.4rem] relative"
-      >
-        <div id="content" class="py-4 md:py-6">
-          {
-            blog?.thumbnail && (
-              <div class="w-full mx-auto border rounded-xl">
-                <img
-                  src={`${import.meta.env.PUBLIC_IMAGE_ASSET_PREFIX}/${slug}/thumbnail.png`}
-                  data-image-component="true"
-                  alt={blog?.title + " thumbnail"}
-                  loading="eager"
-                  fetchpriority="high"
-                  decoding="async"
-                  class="rounded-xl select-none"
-                  draggable="false"
-                  width="100%"
-                  height="auto"
-                />
-              </div>
-            )
-          }
-          <div
-            class="text-4xl md:text-3xl font-semibold py-6 leading-snug md:leading-relaxed"
-          >
-            {blog?.title}
-          </div>
-          <div class="flex pb-6 justify-between items-center">
-            <div class="flex">
-              {
-                blog?.tags.map((tag: string) => (
-                  <div class="mr-2">
-                    <Tag value={tag} />
-                  </div>
-                ))
-              }
-            </div>
-            <p class="text-xs opacity-70">{blog?.publishDate}</p>
-          </div>
-          <slot />
+<Layout
+  title={title}
+  description={description}
+  keywords={keywords}
+  author={author}
+  mainClass="relative"
+  contentWrapperClass="max-w-screen-md mx-auto px-4 break-words text-wrap pt-0 lg:pt-[3.3rem] relative"
+>
+  <article id="content" class="py-4 md:py-6">
+    {
+      thumbnail && (
+        <div class="w-full mx-auto border rounded-xl overflow-hidden">
+          <Image
+            src={thumbnail}
+            alt={`${title} thumbnail`}
+            widths={thumbnailWidths}
+            sizes="(max-width: 768px) 100vw, 768px"
+            format="webp"
+            loading="eager"
+            fetchpriority="high"
+            decoding="async"
+            data-image-component="true"
+            class="w-full h-auto rounded-xl select-none block"
+            draggable="false"
+          />
         </div>
+      )
+    }
+    <h1
+      class="text-4xl md:text-3xl font-semibold py-6 leading-snug md:leading-relaxed"
+    >
+      {title}
+    </h1>
+    <div class="flex pb-6 justify-between items-center gap-4">
+      <div class="flex flex-wrap gap-2">
+        {tags.map((tag) => <Tag value={tag} />)}
       </div>
-      <TOC client:idle headings={headings} />
-    </main>
-    <footer>
-      <Footer />
-    </footer>
-  </body>
-</html>
-
-<style is:global>
-  p {
-    word-break: break-word;
-    white-space: normal;
-  }
-
-  #content a {
-    color: blue;
-  }
-
-  .dark #content a {
-    color: lightblue;
-  }
-
-  #content a:hover {
-    opacity: 0.65;
-  }
-
-  .dark #content a:hover {
-    opacity: 0.85;
-  }
-</style>
+      <time class="text-xs opacity-70 shrink-0">{publishDate}</time>
+    </div>
+    <div class="blog-content whitespace-pre-line">
+      <slot />
+    </div>
+  </article>
+  <TOC slot="after-content" headings={headings} />
+</Layout>
