@@ -80,7 +80,7 @@ jobs:
           if-no-files-found: error
           overwrite: true
   
-  snyk:
+  snyk-iac:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -107,7 +107,7 @@ jobs:
   build:
     needs:
       - test
-      - snyk
+      - snyk-iac
     runs-on: ubuntu-24.04
     strategy:
       matrix:
