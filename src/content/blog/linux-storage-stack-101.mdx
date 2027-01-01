@@ -1,9 +1,16 @@
 ---
-layout: ../../layouts/BlogLayout.astro
+title: "resource ที่อยู่ใน private subnet สามารถ resolve DNS หากันได้ยังไง"
+description: "resource ใน private subnet ที่เชื่อมต่อ internet ไม่ได้ สามารถเข้าถึง DNS resolve ได้ยังไง"
+author: "Peerapon Boonkaweenapanon"
+publishDate: "2027-01-02"
+tags:
+  - AWS
+  - VPC
+thumbnail: "../../assets/blog/how-private-resources-resolve-dns/thumbnail.png"
 ---
-import { CodeBlock } from "@/components/blog/CodeBlock";
+import CodeBlock from "@/components/blog/CodeBlock.astro";
 import Image from "@/components/blog/Image.astro";
-import Note from "@/components/blog/Note.astro"
+import Note from "@/components/blog/Note.astro";
 
 ช่วงที่ผ่านมานี้ EC2 ที่ผมใช้งานอยู่ความจุมันเต็ม เคลียร์พวกไฟล์ขยะออกแล้วก็ยังไม่พอ ก็เลยต้องไปขยายขนาด EBS พอขยายขนาดแล้วก็ต้องไปรันพวก
 คำสั่ง[ขยาย file system ของ Linux](https://docs.aws.amazon.com/ebs/latest/userguide/recognize-expanded-volume-linux.html) อีกที 
@@ -30,7 +37,7 @@ Storage stack จะแบ่งออกคร่าว ๆ ได้เป็�
 ซึ่งจริง ๆ แล้วมันก็คือการรวมหรือแยกบาง layer ออกจากกัน แต่การแบ่งเป็น 6 ชั้นตามบทความนี้ส่วนตัวผมมองว่าเมคเซนส์ที่สุด แถมอธิบายง่ายด้วย ผมก็เลยจะถือว่ามันมี 6 ชั้นไปละกันนะครับ
 </Note>
 
-<Image slug={frontmatter.slug} filename="01.png" altText="01.png" />
+<Image filename="01.png" altText="01.png" />
 
 ## สำรวจ Storage Stack
 
@@ -45,7 +52,7 @@ Storage stack จะแบ่งออกคร่าว ๆ ได้เป็�
 OS เองจะมี component ภายในหลาย ๆ อย่างไว้คอยจัดการกับ system call ที่แตกต่างกัน และสำหรับ component ที่รับหน้าที่จัดการคำขอ system call ที่เกี่ยวข้องกับการจัดการไฟล์ เช่น 
 open(), read(), close() คือ component ที่เรียกว่า **Virtual File System (VFS)** หรือก็คือ layer ชั้นที่ 2 ที่เรากำลังจะพูดถึงต่อไปครับ
 
-<Image slug={frontmatter.slug} filename="02.png" altText="02.png" />
+<Image filename="02.png" altText="02.png" />
 
 ### 2. Virtual File System (VFS)
 
@@ -120,7 +127,7 @@ handle ได้
 
 เราสามารถลองเข้าไปดู magic number ได้ด้วยนะครับ อย่างในตัวอย่างนี้ก็จะเริ่มจาก
 
-<Image slug={frontmatter.slug} filename="03.png" altText="03.png" />
+<Image filename="03.png" altText="03.png" />
 
 1. ใช้คำสั่ง `lsblk` เพื่อลิสต์ไดรฟ์กับ partition ทั้งหมดออกมาก่อน จะเห็นว่าเรามีไดรฟ์ 1 ลูก (nvme0n1) ที่ข้างในแบ่งออกเป็น 3 partition ซึ่งถ้าดูจากขนาดแล้ว partition nvme0n1p1 ก็น่าจะเป็น partition หลักของเรา
 2. ใช้คำสั่ง `blkid /dev/nvme0n1p1` เพื่อดูรายละเอียดของ partition จะเห็นว่า TYPE="xfs" หมายความว่า partition nvme0n1p1 ใช้ file system XFS
@@ -135,7 +142,7 @@ file system แต่ละประเภทจะเก็บข้อมู�
 จากทั้งหมดที่ว่ามา เราสามารถมองโครงสร้างของไดรฟ์เก็บข้อมูลได้ประมาณนี้ (อันนี้เป็นแค่ภาพรวมคร่าว ๆ นะครับ มีรายละเอียดที่ผมไม่ได้พูดถึงอีกเยอะมากกก ซึ่งมันก็ไปกอง ๆ กันอยู่ใน Others นั่นแหละครับ 
 ไหนจะเรื่องลำดับของ block ใน file system อีก ถ้าใครสนใจก็ลองศึกษาเพิ่มเติมดูได้ครับ)
 
-<Image slug={frontmatter.slug} filename="04.png" altText="04.png" />
+<Image filename="04.png" altText="04.png" />
 
 #### Virtual File System
 
@@ -166,7 +173,7 @@ VFS ไม่ได้ทำแบบนี้ทุกรอบนะครั�
 
 หลังจากเลือก driver ได้และส่งต่อ request ไปให้ driver แล้ว เราก็หมดธุระกับ layer นี้แล้วครับ
 
-<Image slug={frontmatter.slug} filename="05.png" altText="05.png" />
+{/* <Image filename="05.png" altText="05.png" /> */}
 
 ### 3. File System
 
