@@ -79,35 +79,27 @@ jobs:
           retention-days: 7
           if-no-files-found: error
           overwrite: true
-  
-  snyk-iac:
+
+  zizmor:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
       security-events: write
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Run Snyk to check configuration files for security issues
-        uses: snyk/actions/iac@9adf32b1121593767fc3c057af55b55db032dc04 # v1.0.0
-        continue-on-error: true
-        env:
-          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         with:
-          file: terraform/
-          args: --severity-threshold=high
+          persist-credentials: false
 
-      - name: Upload result to GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: snyk.sarif
+      - name: Audit GitHub Actions workflows
+        uses: zizmorcore/zizmor-action@1e39f8d373aa54ec2f761ee0c382a90848d21b38 # v0.10.0
 
   build:
     needs:
       - test
-      - snyk-iac
+      - zizmor
     runs-on: ubuntu-24.04
     strategy:
       matrix:
